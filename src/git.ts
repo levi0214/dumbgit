@@ -314,7 +314,8 @@ export async function checkoutBranch(
   name: string,
   cwd = repoRoot,
 ): Promise<{ ok: true } | { ok: false; stderr: string }> {
-  const { code, stderr } = await spawnGit(['switch', '--', name], cwd)
+  // `--guess`: a name that only exists as `<remote>/<name>` becomes a tracking branch.
+  const { code, stderr } = await spawnGit(['switch', '--guess', '--', name], cwd)
   if (code === 0) return { ok: true }
   return {
     ok: false,
@@ -689,8 +690,29 @@ export async function pull(cwd = repoRoot): Promise<
     timeoutMs: NETWORK_GIT_TIMEOUT_MS,
     name: 'pull',
   })
-  if (code === 0) return { ok: true }
-  return { ok: false, stderr: stderr.trim() || stdout.trim() || `git pull failed (${code})` }
+  if (code !== 0) {
+    return { ok: false, stderr: stderr.trim() || stdout.trim() || `git pull failed (${code})` }
+  }
+  await fastForwardBehindBranches(cwd)
+  return { ok: true }
+}
+
+/**
+ * After a fetch, move local branches that are strictly behind their upstream.
+ * `git fetch . src:dst` only fast-forwards and refuses branches checked out in
+ * any worktree, so diverged or in-use branches are left untouched.
+ */
+async function fastForwardBehindBranches(cwd: string): Promise<void> {
+  const { code, stdout } = await spawnGit(
+    ['for-each-ref', '--format=%(refname)%09%(upstream)%09%(upstream:track)', 'refs/heads'],
+    cwd,
+  )
+  if (code !== 0) return
+  for (const line of stdout.split('\n')) {
+    const [ref, upstream, track] = line.split('\t')
+    if (!ref || !upstream || !/^\[behind \d+\]$/.test(track ?? '')) continue
+    await spawnGit(['fetch', '--quiet', '.', `${upstream}:${ref}`], cwd)
+  }
 }
 
 /** Absolute path to the .git directory for a repository. */

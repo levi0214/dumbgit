@@ -336,6 +336,36 @@ test('/api/pull is fast-forward only and surfaces errors', async () => {
     expect(await pulled.text()).toContain('class="graph-root"')
     expect(git(repo, ['rev-parse', 'HEAD'])).toBe(remoteHead)
 
+    // Remote-only branch: switch creates a local branch tracking it.
+    git(second, ['switch', '-c', 'next'])
+    writeFileSync(path.join(second, 'n.txt'), 'n1\n')
+    git(second, ['add', 'n.txt'])
+    git(second, ['commit', '-m', 'feat: next one'])
+    git(second, ['push', '-u', 'origin', 'next'])
+    const fetched = await (await post('/api/pull')).text()
+    // The graph's switch button for `origin/next` targets the local name.
+    expect(fetched).toContain('hx-post="/api/checkout/branch?name=next"')
+    const switched = await post('/api/checkout/branch?name=next')
+    expect(await switched.text()).not.toContain('a branch is expected')
+    expect(git(repo, ['rev-parse', '--abbrev-ref', 'HEAD'])).toBe('next')
+    expect(git(repo, ['rev-parse', '--abbrev-ref', 'next@{u}'])).toBe('origin/next')
+    git(repo, ['switch', 'main'])
+
+    // Pull on main also fast-forwards the behind, non-checked-out `next`.
+    writeFileSync(path.join(second, 'n.txt'), 'n2\n')
+    git(second, ['commit', '-am', 'feat: next two'])
+    git(second, ['push'])
+    const nextHead = git(second, ['rev-parse', 'HEAD'])
+    git(second, ['switch', 'main'])
+    await post('/api/pull')
+    expect(git(repo, ['rev-parse', 'next'])).toBe(nextHead)
+
+    // Switching again reuses the existing local branch.
+    await post('/api/checkout/branch?name=next')
+    expect(git(repo, ['rev-parse', '--abbrev-ref', 'HEAD'])).toBe('next')
+    expect(git(repo, ['rev-parse', 'HEAD'])).toBe(nextHead)
+    git(repo, ['switch', 'main'])
+
     // Diverged: remote advances again, then a local commit forks the tip.
     writeFileSync(path.join(second, 'd.txt'), 'd\n')
     git(second, ['add', 'd.txt'])

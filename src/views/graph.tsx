@@ -97,6 +97,11 @@ function refForCheckout(token: DecorationToken): string | null {
   return token.name || null
 }
 
+/** `git switch` target: `origin/next` → `next`, which git creates as a tracking branch if needed. */
+function switchName(token: DecorationToken): string {
+  return remoteBranchName(token) ?? token.name
+}
+
 function isTagToken(token: DecorationToken): boolean {
   return token.kind === 'tag'
 }
@@ -716,8 +721,8 @@ function RefPills(props: {
               <button
                 type="button"
                 class="inline-action-btn ref-action-btn"
-                title={`Switch to ${ref} · git switch ${ref}`}
-                hx-post={`/api/checkout/branch?name=${encodeURIComponent(ref)}`}
+                title={`Switch to ${switchName(t)} · git switch ${switchName(t)}`}
+                hx-post={`/api/checkout/branch?name=${encodeURIComponent(switchName(t))}`}
                 hx-target="#graph"
                 hx-swap="outerHTML"
               >
@@ -773,6 +778,8 @@ function GraphCommitLine(props: {
   const tokens = decorationTokens(decorateRaw)
   const branchPrefix = branchPrefixFromTokens(tokens)
   const branchPrefixPeer = remotePeer(tokens, branchPrefix)
+  const branchPrefixToken = tokens.find((t) => t.name === branchPrefix)
+  const branchPrefixSwitch = branchPrefixToken ? switchName(branchPrefixToken) : branchPrefix ?? ""
   const tagNames = collectTagNames(tokens)
   const laneColor = logicalLaneColor(props.laneLayout.nodeColor)
   const tint = laneTintStyle(laneColor)
@@ -857,8 +864,8 @@ function GraphCommitLine(props: {
             <button
               type="button"
               class="inline-action-btn branch-prefix-action"
-              title={`Switch to ${branchPrefix} · git switch ${branchPrefix}`}
-              hx-post={`/api/checkout/branch?name=${encodeURIComponent(branchPrefix)}`}
+              title={`Switch to ${branchPrefixSwitch} · git switch ${branchPrefixSwitch}`}
+              hx-post={`/api/checkout/branch?name=${encodeURIComponent(branchPrefixSwitch)}`}
               hx-target="#graph"
               hx-swap="outerHTML"
             >
