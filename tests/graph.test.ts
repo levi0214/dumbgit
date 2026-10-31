@@ -216,7 +216,7 @@ describe('graphLaneLayout', () => {
             ref: 'stash@{0}',
             baseSha: 'c'.repeat(40),
             subject: 'On main: dumbgit-preview-stash',
-            age: 'just now',
+            date: new Date().toISOString(),
           },
         ],
         laneLayoutByRow: layout.rows,
@@ -250,7 +250,7 @@ describe('graphLaneLayout', () => {
       ref: `stash@{${index}}`,
       baseSha: 'b'.repeat(40),
       subject: 'preview stash',
-      age: 'just now',
+      date: new Date().toISOString(),
     }))
     const render = (expanded: boolean) =>
       renderToString(

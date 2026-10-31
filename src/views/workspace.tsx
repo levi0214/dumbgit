@@ -13,6 +13,7 @@ import type {
 } from '../git'
 import { DiffPanel, DiffPatchBody } from './diff'
 import { GraphRows, graphLaneLayout } from './graph'
+import { PathLabel } from './text'
 
 export type WorkspaceRepoSnapshot =
   | {
@@ -470,7 +471,9 @@ function WorkspaceWorktreeFile(props: {
         >
           {props.entry.mark.startsWith('R') ? 'R' : props.entry.mark}
         </span>
-        <span class="file-path">{props.entry.path}</span>
+        <span class="file-path">
+          <PathLabel path={props.entry.path} />
+        </span>
         <WorkspaceFileNums file={props.entry} />
       </button>
     </li>

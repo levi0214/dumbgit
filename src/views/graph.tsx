@@ -12,6 +12,7 @@ import {
 } from '../git'
 import { decorationTokens, type DecorationToken } from '../decorations'
 import { CopyButton } from './copy'
+import { CommitSubject } from './text'
 import { WorkTreeFragment } from './worktree'
 
 export type GraphFragmentProps =
@@ -680,12 +681,12 @@ function RefPills(props: {
             data-copy={display}
           >
             {REF_BRANCH_ICO}
-            {display}
+            <span class="ref-pill-name">{display}</span>
             {peer ? (
-              <>
+              <span class="ref-peer-wrap">
                 <span class="ref-peer-sep">|</span>
                 <span class="ref-peer">{peer}</span>
-              </>
+              </span>
             ) : null}
             <CopyButton title="copy name" />
             {props.readonly ? null : ref === props.currentBranch ? (
@@ -736,22 +737,22 @@ function RefPills(props: {
   )
 }
 
-/** Relative time with trailing “ago” where English allows it. */
+/** Compact relative age for the time column (`13h`, `2w`); the full date is in the title. */
 export function relTimeAgo(iso: string): string {
   const t = new Date(iso).getTime()
   if (Number.isNaN(t)) return ''
   const diff = Math.max(0, Date.now() - t)
   const sec = Math.floor(diff / 1000)
-  if (sec < 60) return 'just now'
+  if (sec < 60) return 'now'
   const min = Math.floor(sec / 60)
-  if (min < 60) return `${min}m ago`
+  if (min < 60) return `${min}m`
   const hr = Math.floor(min / 60)
-  if (hr < 24) return `${hr}h ago`
+  if (hr < 24) return `${hr}h`
   const day = Math.floor(hr / 24)
-  if (day < 14) return `${day}d ago`
-  if (day < 60) return `${Math.floor(day / 7)}w ago`
-  if (day < 365) return `${Math.floor(day / 30)}mo ago`
-  return `${Math.floor(day / 365)}y ago`
+  if (day < 14) return `${day}d`
+  if (day < 60) return `${Math.floor(day / 7)}w`
+  if (day < 365) return `${Math.floor(day / 30)}mo`
+  return `${Math.floor(day / 365)}y`
 }
 
 function GraphCommitLine(props: {
@@ -825,10 +826,10 @@ function GraphCommitLine(props: {
           {REF_BRANCH_ICO}
           <span class="branch-prefix-name">{branchPrefix}</span>
           {branchPrefixPeer ? (
-            <>
+            <span class="ref-peer-wrap">
               <span class="ref-peer-sep">|</span>
               <span class="ref-peer">{branchPrefixPeer}</span>
-            </>
+            </span>
           ) : null}
           <CopyButton title="copy name" />
           {props.readonly ? null : branchPrefix === props.currentBranch ? (
@@ -891,7 +892,7 @@ function GraphCommitLine(props: {
         hx-target={props.diffTarget ?? '#diff'}
         hx-swap="outerHTML"
       >
-        {subject}
+        <CommitSubject subject={subject} />
         {tagNames.length > 0 ? (
           <span
             class="row-tags-marker"
@@ -1101,8 +1102,8 @@ function GraphStashLine(props: {
         </span>
       </button>
       <span class="row-end">
-        <span class="msg-age" title={props.stash.subject}>
-          {props.stash.age}
+        <span class="msg-age" title={props.stash.date}>
+          {relTimeAgo(props.stash.date)}
         </span>
         <span class="row-tail">
           <button

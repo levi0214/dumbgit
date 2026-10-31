@@ -35,7 +35,7 @@ const CSS = `
 .compare-file-badge[data-status=A] { color: var(--success); }
 .compare-file-badge[data-status=D] { color: var(--error); }
 .compare-file-badge[data-status=R], .compare-file-badge[data-status=C] { color: var(--accent); }
-.compare-file-path[data-status=D] { color: var(--muted); text-decoration: line-through; }
+.compare-file-path[data-status=D] { color: var(--muted); }
 .compare-file-old { margin-left: 6px; font-size: 11px; color: var(--muted); }
 .compare-files .compare-directory { display: flex; align-items: center; gap: 6px; padding: 2px 12px; color: var(--muted); cursor: pointer; list-style: none; }
 .compare-directory::-webkit-details-marker { display: none; }
@@ -83,12 +83,13 @@ const CSS = `
 .compare-x-scroll { overflow-x: auto; overflow-y: hidden; min-width: 0; }
 .compare-x-scroll > div { height: 1px; }
 .compare-ln { color: var(--muted); user-select: none; flex: 0 0 calc(var(--compare-line-digits, 1) * 1ch + 20px); text-align: right; padding: 0 10px; font-size: 11px; }
-.compare-code.del { background: #402626; }
-.compare-code.add { background: #24392a; }
-.compare-code.blank { background: #242424; }
+.compare-code.del { background: var(--diff-del-row); }
+.compare-code.add { background: var(--diff-add-row); }
+/* Faint hatching marks "no counterpart on this side"; the 7px tile divides the 21px row so stripes run on. */
+.compare-code.blank { background: #222 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='7'%3E%3Cpath d='M-1 8L8-1M-1 1L1-1M6 8L8 6' stroke='%23fff' stroke-opacity='.045'/%3E%3C/svg%3E"); }
 .compare-code .diff-word-chg { color: #f5f5f5; }
-.compare-code.del .diff-word-chg { background: #743535; }
-.compare-code.add .diff-word-chg { background: #386344; }
+.compare-code.del .diff-word-chg { background: var(--diff-del-word); }
+.compare-code.add .diff-word-chg { background: var(--diff-add-word); }
 .compare-message { padding: 20px; white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; }
 @media (max-width: 800px) { .compare-page { --compare-files-width: 220px; } .compare-toolbar { gap: 10px; } }
 
@@ -105,6 +106,11 @@ const CSS = `
   --success: #89d185;
   /* Modified/attention uses a warm amber, distinct from add (green) and delete (red). */
   --modified: #e3b341;
+  /* Diff rows stay quiet so word-level changes stand out against them. */
+  --diff-add-row: #20302a;
+  --diff-del-row: #3a2526;
+  --diff-add-word: #2f6b43;
+  --diff-del-word: #8a3838;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; }
@@ -576,7 +582,10 @@ body.main-grid-dragging {
 .graph-pills {
   display: inline-flex;
   flex-wrap: nowrap;
-  flex-shrink: 0;
+  /* Other refs give way before the checked-out branch does. */
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
   gap: 4px;
   align-items: center;
 }
@@ -596,9 +605,23 @@ body.main-grid-dragging {
   border: 1px solid var(--border);
   background: #333;
   color: var(--fg);
-  flex-shrink: 0;
-  overflow: visible;
+  /* Shrinks down to the icon plus a stub of the name (padding + icon + gap + 4ch). */
+  flex-shrink: 1;
+  min-width: calc(31px + 4ch);
+  overflow: hidden;
   white-space: nowrap;
+}
+.ref-pill-name {
+  /* A crowded pill keeps a hint of its name instead of collapsing to the icon. */
+  min-width: 4ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.graph-pills:hover,
+.graph-pills:focus-within,
+.ref-pill:hover,
+.ref-pill:focus-within {
+  flex-shrink: 0;
 }
 .ref-pill:hover {
   border-color: var(--accent);
@@ -674,6 +697,18 @@ body.main-grid-dragging {
 .ref-peer {
   color: var(--muted);
   font-weight: 600;
+}
+/* The synced remote is the first thing a crowded branch label drops. Its
+   spacing lives inside the wrapper (not the flex gap) so it goes with it. */
+.ref-peer-wrap {
+  flex: 0 100 auto;
+  min-width: 0;
+  margin-left: -5px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.ref-peer-wrap > span {
+  margin-left: 5px;
 }
 .log-row-stash {
   color: var(--muted);
@@ -858,6 +893,12 @@ body.main-grid-dragging {
 .log-row-head .branch-prefix {
   font-weight: 700;
 }
+/* The checked-out branch keeps its name; the subject and other refs truncate first. */
+.log-row-head .branch-prefix,
+.log-row-head .branch-prefix:hover {
+  flex-shrink: 0;
+  max-width: 50%;
+}
 .log-row-head .branch-prefix.lane-tint {
   color: #fff;
   background: color-mix(in srgb, var(--lane) 15%, #333);
@@ -928,10 +969,31 @@ body.main-grid-dragging {
   overflow: hidden;
   text-overflow: ellipsis;
   flex: 1 1 0;
-  min-width: 0;
+  /* Keep a readable stub of the subject even beside long ref labels. */
+  min-width: min(9em, 28%);
 }
 .msg-btn:hover {
   color: var(--accent);
+}
+/* Conventional Commits prefix steps back so the subject leads. */
+.msg-type {
+  color: var(--muted);
+}
+.msg-btn:hover .msg-type {
+  color: inherit;
+  opacity: 0.7;
+}
+/* Directory steps back so the file name leads. */
+.path-dir {
+  color: var(--muted);
+  font-weight: 400;
+}
+.diff-file-btn:hover .path-dir,
+.wt-file-btn:hover .path-dir,
+.diff-file-selected .path-dir,
+.wt-file-selected .path-dir {
+  color: inherit;
+  opacity: 0.7;
 }
 .log-lines.empty {
   color: var(--muted);
@@ -1000,27 +1062,45 @@ body.main-grid-dragging {
 .diff-panel.diff-error .diff-body {
   color: var(--error);
 }
-/* Blue echo — visually pairs the diff panel with the viewing row on the left. */
-.diff-panel.diff-summary {
-  border-color: rgba(86, 156, 214, 0.42);
-}
-.diff-panel.diff-summary .diff-head {
-  background: rgba(86, 156, 214, 0.12);
-  border-bottom-color: rgba(86, 156, 214, 0.30);
-}
 .diff-head {
   padding: 8px 12px;
   border-bottom: 1px solid var(--border);
   background: #2d2d30;
 }
+.diff-summary:not(.diff-worktree-file) > .diff-head {
+  padding: 12px 14px 10px;
+}
 .diff-subject {
-  color: var(--accent);
+  color: var(--fg);
   word-break: break-word;
+}
+.diff-summary:not(.diff-worktree-file) > .diff-head > .diff-subject {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.diff-subject .msg-type {
+  font-weight: 400;
 }
 .diff-meta {
   margin-top: 4px;
   color: var(--muted);
   font-size: 11px;
+}
+.diff-meta-sha {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+}
+.diff-meta-sha:hover {
+  color: var(--fg);
+}
+.diff-meta-sha .copy-btn {
+  opacity: 0;
+}
+.diff-meta-sha:hover .copy-btn {
+  opacity: 0.7;
 }
 .diff-message-body {
   max-height: 128px;
@@ -1165,11 +1245,11 @@ body.main-grid-dragging {
   padding: 0 12px 0 8px;
   white-space: pre;
 }
-.diff-row-add { background: #24392a; }
-.diff-row-del { background: #402626; }
-.diff-word-chg { color: #f5f5f5; }
-.diff-row-add .diff-word-chg { background: #386344; }
-.diff-row-del .diff-word-chg { background: #743535; }
+.diff-row-add { background: var(--diff-add-row); }
+.diff-row-del { background: var(--diff-del-row); }
+.diff-word-chg { color: #f5f5f5; border-radius: 2px; }
+.diff-row-add .diff-word-chg { background: var(--diff-add-word); }
+.diff-row-del .diff-word-chg { background: var(--diff-del-word); }
 .diff-row-hunk {
   margin-top: 8px;
   color: var(--muted);
@@ -1547,6 +1627,9 @@ body.workspace-reordering {
   max-width: min(42%, 180px);
   overflow: hidden;
 }
+.workspace-repo-card .log-row-head .branch-prefix {
+  max-width: min(50%, 220px);
+}
 .workspace-repo-card [data-commit-ignore] {
   cursor: default;
 }
@@ -1823,7 +1906,7 @@ body.workspace-reordering {
 `
 
 const EMPTY_DIFF_HTML =
-  '<div id="diff" class="diff-panel diff-empty">(click a commit message to see changed files)</div>'
+  '<div id="diff" class="diff-panel diff-empty">Select a commit to see what changed</div>'
 
 const KEY_SCRIPT =
   `var EMPTY_DIFF = ${JSON.stringify(EMPTY_DIFF_HTML)};` +

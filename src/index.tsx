@@ -38,7 +38,7 @@ import {
   saveRepoActivities,
 } from './history'
 import { watchGitRefs } from './watch'
-import { GraphFragment, GraphLogFragment } from './views/graph'
+import { GraphFragment, GraphLogFragment, graphCommitIsHead } from './views/graph'
 import type { GraphFragmentProps } from './views/graph'
 import { DiffPanel, DiffPatchBody, WorkTreeDiffPanel } from './views/diff'
 import { Layout } from './views/layout'
@@ -469,6 +469,13 @@ app.get('/repo', async (c) => {
   const repoPath = resolveWorkspaceRepo(c.req.query('repo'))
   if (!repoPath) return c.redirect('/')
   const graph = await loadGraph(repoPath)
+  // Open on the HEAD commit so the reader starts with the latest change, not an empty panel.
+  const headSha = graph.ok
+    ? graph.rows.find((r) => graphCommitIsHead(r.row.decorateRaw))?.row.shaFull
+    : undefined
+  const headSummary = headSha
+    ? await commitSummary(headSha, { includeTags: true }, repoPath)
+    : undefined
   return c.html(
     <Layout title={`dumbgit: ${path.basename(repoPath)}`} repoPath={repoPath}>
       <div class="page">
@@ -481,7 +488,11 @@ app.get('/repo', async (c) => {
             aria-orientation="vertical"
             title="Drag to resize · double-click to reset"
           ></div>
-          <DiffPanel state="empty" />
+          {headSha && headSummary?.ok ? (
+            <DiffPanel state="summary" sha={headSha} summary={headSummary.value} />
+          ) : (
+            <DiffPanel state="empty" />
+          )}
         </div>
       </div>
     </Layout>,

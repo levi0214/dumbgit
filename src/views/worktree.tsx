@@ -5,6 +5,7 @@ import {
   type WorkTreeEntry,
   type WorkTreeSummary,
 } from '../git'
+import { PathLabel } from './text'
 
 const STASH_CMD = `git stash push -u -m ${DUMBGIT_PREVIEW_STASH_MSG}`
 
@@ -184,7 +185,9 @@ function Section(props: {
                 data-path={e.path}
               >
                 <span class={`wt-mark file-${e.mark[0] ?? '_'}`}>{e.mark.startsWith('R') ? 'R' : e.mark}</span>
-                <span class="wt-path">{e.path}</span>
+                <span class="wt-path">
+                  <PathLabel path={e.path} />
+                </span>
                 <WorkTreeNums entry={e} kind={kind} />
               </button>
             </li>

@@ -9,6 +9,7 @@ import type {
   WorkTreeChangeKind,
 } from '../git'
 import { CopyButton } from './copy'
+import { CommitSubject, PathLabel } from './text'
 import { highlightLines, syntaxSpans, type SyntaxToken } from './syntax'
 
 const TAG_ICO = raw(
@@ -524,7 +525,7 @@ export function DiffPanel(props: DiffPanelProps) {
     const oob = props.swapOob ? ({ 'hx-swap-oob': 'true' } as const) : {}
     return (
       <div id="diff" class="diff-panel diff-empty" {...oob}>
-        (click a commit message to see changed files)
+        Select a commit to see what changed
       </div>
     )
   }
@@ -547,9 +548,15 @@ export function DiffPanel(props: DiffPanelProps) {
     <div id="diff" class="diff-panel diff-summary">
       <input type="hidden" id="viewing-sha" value={sha} autocomplete="off" />
       <div class="diff-head">
-        <div class="diff-subject">{summary.subject}</div>
+        <div class="diff-subject">
+          <CommitSubject subject={summary.subject} />
+        </div>
         <div class="diff-meta" title={summary.date}>
-          {summary.author} · {shortCommitDate(summary.date)}
+          {summary.author} · {shortCommitDate(summary.date)} ·{' '}
+          <span class="diff-meta-sha" data-copy={sha} title={sha}>
+            {sha.slice(0, 7)}
+            <CopyButton title="copy full hash" />
+          </span>
         </div>
         {summary.body ? (
           <pre class="diff-message-body">{summary.body}</pre>
@@ -593,7 +600,9 @@ export function DiffPanel(props: DiffPanelProps) {
                     <span class={`file-status file-${f.status[0] ?? '_'}`}>
                       {f.status.startsWith('R') ? 'R' : f.status}
                     </span>
-                    <span class="file-path">{f.path}</span>
+                    <span class="file-path">
+                      <PathLabel path={f.path} />
+                    </span>
                     <FileNums file={f} />
                   </button>
                 </li>

@@ -744,7 +744,8 @@ export type PreviewStashEntry = {
   ref: string
   baseSha: string
   subject: string
-  age: string
+  /** Committer date, ISO 8601. */
+  date: string
 }
 
 export type PreviewStashUi = {
@@ -753,18 +754,18 @@ export type PreviewStashUi = {
 }
 
 async function dumbgitPreviewStashes(cwd = repoRoot): Promise<PreviewStashEntry[]> {
-  const r = await spawnGit(['stash', 'list', '--format=%gd%x1f%gs%x1f%cr'], cwd)
+  const r = await spawnGit(['stash', 'list', '--format=%gd%x1f%gs%x1f%cI'], cwd)
   if (r.code !== 0) return []
   const marker = DUMBGIT_PREVIEW_STASH_MSG
   const out: PreviewStashEntry[] = []
   for (const line of r.stdout.split('\n')) {
     const t = line.trim()
     if (!t) continue
-    const [ref = '', subject = '', age = ''] = t.split('\x1f')
+    const [ref = '', subject = '', date = ''] = t.split('\x1f')
     if (!ref || !subject.includes(marker)) continue
     const base = await spawnGit(['rev-parse', `${ref}^1`], cwd)
     if (base.code !== 0) continue
-    out.push({ ref, baseSha: base.stdout.trim(), subject, age })
+    out.push({ ref, baseSha: base.stdout.trim(), subject, date })
   }
   return out
 }
