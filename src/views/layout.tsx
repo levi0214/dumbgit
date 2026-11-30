@@ -515,6 +515,9 @@ body.main-grid-dragging {
 .wt-list .file-num-new {
   color: var(--muted);
 }
+.wt-list .wt-file-btn:hover .file-num-add { color: var(--success); }
+.wt-list .wt-file-btn:hover .file-num-del { color: var(--error); }
+.wt-list .wt-file-btn:hover .file-num-new { color: var(--accent); }
 .wt-stash-btn {
   font: inherit;
   font-size: 11px;
