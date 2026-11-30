@@ -44,6 +44,7 @@ import { DiffPanel, DiffPatchBody, WorkTreeDiffPanel } from './views/diff'
 import { Layout } from './views/layout'
 import { StatusOob } from './views/status'
 import { WorkTreeFragment } from './views/worktree'
+import { RepoBar } from './views/repo-bar'
 import {
   WorkspaceBoard,
   WorkspaceCommitInspector,
@@ -450,6 +451,12 @@ function resolveWorkspaceRepo(raw?: string): string | null {
   }
 }
 
+/** Reuse whatever depth the Workspace last cached so the bar never forces a full re-read. */
+async function loadRepoBarRepos(): Promise<WorkspaceRepoSnapshot[]> {
+  const cachedLimit = state.workspaceSnapshots.values().next().value?.limit
+  return loadWorkspace(cachedLimit ?? WORKSPACE_COMMIT_DEFAULT)
+}
+
 async function renderWorkspace(c: Context) {
   c.header('Cache-Control', 'no-store')
   const limit = clampWorkspaceCommitLimit(c.req.query('limit'))
@@ -468,7 +475,7 @@ app.get('/repo', async (c) => {
   c.header('Cache-Control', 'no-store')
   const repoPath = resolveWorkspaceRepo(c.req.query('repo'))
   if (!repoPath) return c.redirect('/')
-  const graph = await loadGraph(repoPath)
+  const [graph, barRepos] = await Promise.all([loadGraph(repoPath), loadRepoBarRepos()])
   // Open on the HEAD commit so the reader starts with the latest change, not an empty panel.
   const headSha = graph.ok
     ? graph.rows.find((r) => graphCommitIsHead(r.row.decorateRaw))?.row.shaFull
@@ -479,6 +486,7 @@ app.get('/repo', async (c) => {
   return c.html(
     <Layout title={`dumbgit: ${path.basename(repoPath)}`} repoPath={repoPath}>
       <div class="page">
+        <RepoBar repoPath={repoPath} repos={barRepos} />
         <div id="status" class="status-slot"></div>
         <div class="main-grid">
           <GraphFragment {...graph} />
@@ -733,6 +741,7 @@ async function requireWorkspaceRepo(c: Context<AppEnv>, next: Next) {
 app.use('/fragment/graph', requireWorkspaceRepo)
 app.use('/fragment/graph/*', requireWorkspaceRepo)
 app.use('/fragment/worktree', requireWorkspaceRepo)
+app.use('/fragment/repo-bar', requireWorkspaceRepo)
 app.use('/api/*', requireWorkspaceRepo)
 
 app.get('/fragment/graph/log', async (c) => {
@@ -788,6 +797,11 @@ app.get('/fragment/graph', async (c) => {
     Number.isFinite(parsed) ? parsed : undefined,
   )
   return c.html(<GraphFragment {...graph} />, 200)
+})
+
+app.get('/fragment/repo-bar', async (c) => {
+  c.header('Cache-Control', 'no-store')
+  return c.html(<RepoBar repoPath={c.get('repoPath')} repos={await loadRepoBarRepos()} />)
 })
 
 app.get('/fragment/worktree', async (c) => {

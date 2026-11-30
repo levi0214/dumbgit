@@ -161,9 +161,15 @@ test('Workspace routes repository pages and guards git fragments', async () => {
     const page = await repoPage.text()
     expect(page).toContain(`data-repo="${repo}"`)
     expect(page).toContain('hx-vals=')
-    expect(page).toContain('class="graph-crumb"')
+    expect(page).toContain('id="repo-bar"')
     expect(page).toContain(`href="/?repo=${encodeURIComponent(repo)}"`)
     expect(page).toContain('Back to workspace')
+    expect(page).toContain('aria-current="page"')
+    expect(page).toContain('popovertarget="repo-switcher"')
+
+    expect((await request('/fragment/repo-bar')).status).toBe(400)
+    const bar = await (await request(`/fragment/repo-bar?${query}`)).text()
+    expect(bar).toContain(`href="/repo?repo=${encodeURIComponent(repo)}"`)
 
     expect((await request('/fragment/graph')).status).toBe(400)
     expect((await request(`/fragment/graph?${query}`)).status).toBe(200)

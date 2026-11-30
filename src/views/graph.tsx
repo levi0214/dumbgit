@@ -1155,24 +1155,6 @@ function HeadLine(props: { head: HeadInfo }) {
   )
 }
 
-/** Workspace ← repo wayfinding; `?repo=` restores card focus on the board. */
-function GraphCrumb(props: { repoPath: string }) {
-  const backHref = `/?repo=${encodeURIComponent(props.repoPath)}`
-  return (
-    <nav class="graph-crumb" aria-label="Location">
-      <a class="graph-crumb-back" href={backHref} title="Back to workspace">
-        ← workspace
-      </a>
-      <span class="graph-crumb-sep" aria-hidden="true">
-        /
-      </span>
-      <span class="graph-repo-name" title={props.repoPath}>
-        {path.basename(props.repoPath)}
-      </span>
-    </nav>
-  )
-}
-
 export function GraphRows(props: {
   rows: GraphRow[]
   detached: boolean
@@ -1354,9 +1336,6 @@ export function GraphFragment(props: GraphFragmentProps) {
         data-server-pid={String(props.serverPid)}
         {...oob}
       >
-        <div class="graph-error-head">
-          <GraphCrumb repoPath={props.repoPath} />
-        </div>
         <p class="msg">{props.stderr}</p>
       </div>
     )
@@ -1374,7 +1353,6 @@ export function GraphFragment(props: GraphFragmentProps) {
       {...oob}
     >
       <div class={`graph-head${detached ? ' graph-head-detached' : ''}`}>
-        <GraphCrumb repoPath={props.repoPath} />
         <div class="graph-head-line">
           <HeadLine head={head} />
         </div>

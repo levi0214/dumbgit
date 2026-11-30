@@ -179,6 +179,143 @@ body {
   min-height: 0;
   overflow: hidden;
 }
+.repo-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 32px;
+  margin: -4px 0 8px;
+  font-size: 12px;
+}
+.repo-bar a { text-decoration: none; }
+.repo-bar-home {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  margin-left: -6px;
+  border-radius: 6px;
+  color: var(--muted);
+}
+.repo-bar-home:hover { color: var(--accent); background: rgba(86, 156, 214, 0.1); }
+.repo-bar-sep { color: #4a4a4a; padding: 0 4px; user-select: none; }
+.repo-bar-strip {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+}
+.repo-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: #b4b4b4;
+  white-space: nowrap;
+}
+.repo-pill:hover { color: var(--fg); background: #262626; }
+.repo-pill[aria-current='page'] {
+  color: #f0f0f0;
+  font-weight: 700;
+  background: #2d2d30;
+  border-color: #4a4a4a;
+}
+.repo-dirty { display: inline-flex; align-items: center; gap: 4px; color: var(--modified); font-size: 11px; font-weight: 400; }
+.repo-dirty-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--modified); }
+.repo-pill .repo-dirty-count { display: none; }
+.repo-bar-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  height: 28px;
+  margin-left: 8px;
+  padding: 0 10px;
+  font: inherit;
+  color: #c8c8c8;
+  background: #232323;
+  border: 1px solid #3a3a3a;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.repo-bar-all:hover, .repo-bar-all:focus-visible { border-color: var(--accent); color: var(--fg); }
+.repo-bar-all-count { color: var(--muted); }
+.repo-switcher {
+  inset: 52px 16px auto auto;
+  width: min(380px, calc(100vw - 24px));
+  max-height: min(560px, calc(100vh - 72px));
+  margin: 0;
+  padding: 0;
+  flex-direction: column;
+  color: var(--fg);
+  background: #252526;
+  border: 1px solid #454545;
+  border-radius: 8px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  font-size: 12.5px;
+}
+.repo-switcher:popover-open { display: flex; }
+.repo-switcher::backdrop { background: rgba(0, 0, 0, 0.3); }
+.repo-switcher-filter {
+  flex-shrink: 0;
+  font: inherit;
+  color: var(--fg);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid #383838;
+  padding: 10px 14px;
+  outline: none;
+}
+.repo-switcher-list { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 0 6px; }
+.repo-switcher-heading {
+  margin: 0;
+  padding: 10px 14px 4px;
+  color: #9d9d9d;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.repo-switcher-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 0 14px;
+  color: var(--fg);
+}
+.repo-switcher-item[hidden] { display: none; }
+.repo-switcher-item:hover, .repo-switcher-item:focus-visible { background: #2f3a45; outline: none; }
+.repo-switcher-item[aria-current='page'] .repo-switcher-name { font-weight: 700; }
+.repo-switcher-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.repo-switcher-path { color: #9d9d9d; font-size: 11.5px; white-space: nowrap; }
+.repo-switcher-empty { margin: 0; padding: 14px; color: #9d9d9d; }
+.repo-switcher-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  border-top: 1px solid #383838;
+  color: #9d9d9d;
+  font-size: 11.5px;
+}
+.repo-switcher-foot a { color: var(--accent); }
+@media (max-width: 600px) {
+  .repo-bar-all-label { display: none; }
+  .repo-switcher { inset: 48px 8px auto 8px; width: auto; }
+  .repo-switcher-item { min-height: 44px; }
+  .repo-switcher-foot span { display: none; }
+}
 .head-back-btn {
   font: inherit;
   font-size: 11px;
@@ -257,6 +394,7 @@ body.main-grid-dragging {
   color: var(--error);
 }
 .graph-head {
+  min-height: 48px;
   padding: 8px 12px;
   border-bottom: 1px solid var(--border);
   background: #2d2d30;
@@ -265,65 +403,6 @@ body.main-grid-dragging {
   align-items: center;
   flex-wrap: wrap;
   gap: 8px 10px;
-}
-.graph-crumb {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-  min-height: 32px;
-  padding-right: 12px;
-  margin-right: 2px;
-  border-right: 1px solid rgba(255, 255, 255, 0.12);
-}
-.graph-crumb-back {
-  display: inline-flex;
-  align-items: center;
-  min-height: 30px;
-  padding: 4px 8px 4px 6px;
-  margin-left: -6px;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  color: var(--muted);
-  text-decoration: none;
-  font-size: 11px;
-  line-height: 1;
-  transition:
-    color 140ms ease,
-    border-color 140ms ease,
-    background 140ms ease,
-    transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
-}
-.graph-crumb-back:hover {
-  color: var(--accent);
-  border-color: var(--border);
-  background: rgba(86, 156, 214, 0.1);
-}
-.graph-crumb-back:active {
-  transform: scale(0.97);
-}
-.graph-crumb-sep {
-  color: var(--muted);
-  font-size: 12px;
-  opacity: 0.55;
-  user-select: none;
-}
-.graph-repo-name {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--fg);
-  min-height: 32px;
-  display: inline-flex;
-  align-items: center;
-  box-sizing: border-box;
-  flex-shrink: 0;
-}
-.graph-error-head {
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--border);
-  background: #2d2d30;
-  display: flex;
-  align-items: center;
 }
 .graph-head-line {
   /* Zero basis: a long branch name truncates in place instead of wrapping the header. */
@@ -2205,7 +2284,7 @@ document.addEventListener('click', function (e) {
 });
 
 document.addEventListener('keydown', function (e) {
-  if (e.target.closest('input, textarea')) return;
+  if (e.target.closest('input, textarea, .repo-switcher')) return;
   if (e.key === 'Escape') {
     if (dismissStatus()) return;
     if (closeWorkspaceInspector()) return;
@@ -2262,6 +2341,71 @@ async function ensureRepoSync() {
 }
 
 ensureRepoSync();
+`
+
+const REPO_BAR_SCRIPT = `
+(function () {
+  function items(pop) {
+    return Array.prototype.filter.call(pop.querySelectorAll('.repo-switcher-item'), function (a) { return !a.hidden; });
+  }
+  function filter(pop, q) {
+    q = q.trim().toLowerCase();
+    pop.querySelectorAll('.repo-switcher-item').forEach(function (a) {
+      a.hidden = !!q && a.dataset.name.indexOf(q) === -1;
+    });
+    pop.querySelectorAll('.repo-switcher-group').forEach(function (g) {
+      g.hidden = !g.querySelector('.repo-switcher-item:not([hidden])');
+    });
+    var empty = pop.querySelector('.repo-switcher-empty');
+    if (empty) empty.hidden = items(pop).length > 0;
+  }
+  // A narrow strip may overflow; keep the current repo in view.
+  function revealCurrent() {
+    var pill = document.querySelector('.repo-pill[aria-current="page"]');
+    if (pill) pill.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  revealCurrent();
+  document.addEventListener('htmx:afterSwap', function (e) {
+    if (e.target && e.target.id === 'repo-bar') revealCurrent();
+  });
+  // Edits in other repos fire no ref events, so poll like the Workspace does.
+  // An open switcher is left alone so the filter and focus survive.
+  setInterval(function () {
+    if (document.visibilityState !== 'visible' || typeof htmx === 'undefined') return;
+    var switcher = document.getElementById('repo-switcher');
+    if (!switcher || switcher.matches(':popover-open')) return;
+    htmx.ajax('GET', withRepo('/fragment/repo-bar'), { target: '#repo-bar', swap: 'outerHTML' });
+  }, 5000);
+  document.addEventListener('toggle', function (e) {
+    var pop = e.target;
+    if (!pop.classList || !pop.classList.contains('repo-switcher')) return;
+    if (e.newState !== 'closed') return;
+    // autofocus already focused the filter on open; start fresh next time.
+    pop.querySelector('.repo-switcher-filter').value = '';
+    filter(pop, '');
+  }, true);
+  document.addEventListener('input', function (e) {
+    if (!e.target.classList.contains('repo-switcher-filter')) return;
+    filter(e.target.closest('.repo-switcher'), e.target.value);
+  });
+  document.addEventListener('keydown', function (e) {
+    var pop = e.target.closest && e.target.closest('.repo-switcher');
+    if (!pop) return;
+    var list = items(pop);
+    var input = pop.querySelector('.repo-switcher-filter');
+    var at = list.indexOf(e.target);
+    if (e.key === 'Enter' && e.target === input && list.length) {
+      e.preventDefault();
+      location.href = list[0].href;
+    } else if (e.key === 'ArrowDown' && list.length) {
+      e.preventDefault();
+      list[Math.min(at + 1, list.length - 1)].focus();
+    } else if (e.key === 'ArrowUp' && e.target !== input) {
+      e.preventDefault();
+      (at > 0 ? list[at - 1] : input).focus();
+    }
+  });
+})();
 `
 
 const SSE_SCRIPT = `
@@ -2581,6 +2725,7 @@ export function Layout(props: {
         {props.children}
         <script>{raw(KEY_SCRIPT)}</script>
         <script>{raw(REPO_SYNC_SCRIPT)}</script>
+        <script>{raw(REPO_BAR_SCRIPT)}</script>
         <script>{raw(SSE_SCRIPT)}</script>
         <script>{raw(WT_POLL_SCRIPT)}</script>
         <script>{raw(WORKSPACE_POLL_SCRIPT)}</script>
