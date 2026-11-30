@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { renderToString } from 'hono/jsx/dom/server'
 import {
   mkdtempSync,
   readFileSync,
@@ -10,6 +11,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { rememberRepo } from '../src/history'
 import { app as honoApp } from '../src/index'
+import { RepoBar } from '../src/views/repo-bar'
 
 // Error-message assertions below expect git's English wording; the server's
 // own git spawns inherit this locale too, so tests pass on any host locale.
@@ -201,6 +203,8 @@ test('Workspace routes repository pages and guards git fragments', async () => {
     expect(compareParams.get('target')).toBe('worktree')
     expect(compareParams.get('file')).toBe('README.md')
     const linkedComparison = await (await request(compareHref)).text()
+    expect(linkedComparison).toContain('id="repo-bar"')
+    expect(linkedComparison).toContain('‹ Graph')
     expect(linkedComparison.replace(/<[^>]*>/g, '')).toContain('changed')
     writeFileSync(path.join(repo, 'untracked.txt'), 'brand new file\n')
     const untrackedFile = await (
@@ -397,4 +401,53 @@ test('/api/pull is fast-forward only and surfaces errors', async () => {
     }
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+test('RepoBar keeps the current inactive repo in the strip, groups popover items, and deduplicates dirty files', () => {
+  const now = 1_700_000_000_000
+  const html = renderToString(
+    RepoBar({
+      repoPath: '/work/quiet-current',
+      now,
+      repos: [
+        {
+          ok: true,
+          repoPath: '/work/active-dirty',
+          lastActiveAt: now - 60_000,
+          head: { kind: 'branch', name: 'main', sha: 'a'.repeat(40) },
+          rows: [],
+          worktree: {
+            staged: [{ path: 'same.ts', mark: 'M' }],
+            unstaged: [{ path: 'same.ts', mark: 'M' }, { path: 'other.ts', mark: 'M' }],
+            untracked: [],
+          },
+        },
+        {
+          ok: true,
+          repoPath: '/work/quiet-current',
+          lastActiveAt: now - 13 * 60 * 60 * 1000,
+          head: { kind: 'branch', name: 'main', sha: 'b'.repeat(40) },
+          rows: [],
+          worktree: { staged: [], unstaged: [], untracked: [] },
+        },
+        {
+          ok: true,
+          repoPath: '/work/quiet-other',
+          lastActiveAt: now - 24 * 60 * 60 * 1000,
+          head: { kind: 'branch', name: 'main', sha: 'c'.repeat(40) },
+          rows: [],
+          worktree: { staged: [], unstaged: [], untracked: [] },
+        },
+      ],
+    }),
+  )
+
+  const strip = html.match(/<div class="repo-bar-strip">[\s\S]*?<\/div>/)?.[0] ?? ''
+  expect(strip).toContain('active-dirty')
+  expect(strip).toContain('quiet-current')
+  expect(strip).not.toContain('quiet-other')
+  expect(strip).toContain('title="2 uncommitted files"')
+  expect(html).toContain('Active · last 12h')
+  expect(html).toContain('Others')
+  expect(html).toContain('quiet-other')
 })

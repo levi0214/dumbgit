@@ -146,8 +146,12 @@ export function WorkTreeFragment(
         <span class="wt-summary-title">Uncommitted changes</span>
         <span class="wt-summary-stat">
           <span>{files} {files === 1 ? 'file' : 'files'}</span>
-          <span class="file-num-add">+{added}</span>
-          <span class="file-num-del">−{deleted}</span>
+          {added > 0 || deleted > 0 ? (
+            <>
+              <span class="file-num-add">+{added}</span>
+              <span class="file-num-del">−{deleted}</span>
+            </>
+          ) : null}
         </span>
         <a
           class="wt-review"

@@ -662,6 +662,7 @@ function RefPills(props: {
   currentUpstream: string | null
   laneColor: string
   readonly?: boolean
+  repoPath?: string
 }) {
   const tokens = decorationTokens(props.decorateRaw)
   if (tokens.length === 0) return null
@@ -727,16 +728,31 @@ function RefPills(props: {
                 ) : null}
               </>
             ) : (
-              <button
-                type="button"
-                class="inline-action-btn ref-action-btn"
-                title={`Switch to ${switchName(t)} · git switch ${switchName(t)}`}
-                hx-post={`/api/checkout/branch?name=${encodeURIComponent(switchName(t))}`}
-                hx-target="#graph"
-                hx-swap="outerHTML"
-              >
-                switch
-              </button>
+              <>
+                <button
+                  type="button"
+                  class="inline-action-btn ref-action-btn"
+                  title={`Switch to ${switchName(t)} · git switch ${switchName(t)}`}
+                  hx-post={`/api/checkout/branch?name=${encodeURIComponent(switchName(t))}`}
+                  hx-target="#graph"
+                  hx-swap="outerHTML"
+                >
+                  switch
+                </button>
+                {props.repoPath ? (
+                  <a
+                    class="inline-action-btn ref-action-btn"
+                    title={`Compare ${display} with ${props.currentBranch ?? 'HEAD'}`}
+                    href={compareHref(
+                      props.repoPath,
+                      branchRef(t),
+                      props.currentBranch ? `refs/heads/${props.currentBranch}` : 'HEAD',
+                    )}
+                  >
+                    compare
+                  </a>
+                ) : null}
+              </>
             )}
           </span>
         )
@@ -914,6 +930,7 @@ function GraphCommitLine(props: {
         currentUpstream={props.currentUpstream}
         laneColor={laneColor}
         readonly={props.readonly}
+        repoPath={props.repoPath}
       />
       <button
         type="button"

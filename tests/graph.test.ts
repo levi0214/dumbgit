@@ -2,11 +2,13 @@ import { describe, expect, test } from 'bun:test'
 import { renderToString } from 'hono/jsx/dom/server'
 import type { GraphRow } from '../src/git'
 import {
+  GraphFragment,
   GraphLoadMore,
   GraphRows,
   graphLaneLayout,
   graphRowGutterCols,
 } from '../src/views/graph'
+import { WorkTreeFragment } from '../src/views/worktree'
 
 function commit(sha: string, parents: string[]): GraphRow {
   return {
@@ -357,5 +359,101 @@ describe('current branch action buttons', () => {
     const withoutUpstream = render(null)
     expect(withoutUpstream).toContain('hx-post="/api/push"')
     expect(withoutUpstream).not.toContain('hx-post="/api/pull"')
+  })
+})
+
+describe('contextual compare links and worktree summary', () => {
+  test('adds compare links to both primary and secondary branch chips', () => {
+    const row = commit('a', [])
+    if (row.kind !== 'commit') throw new Error('expected commit row')
+    row.row.decorateRaw = 'refs/heads/main, refs/remotes/origin/release'
+    const layout = graphLaneLayout([row])
+
+    const html = renderToString(
+      GraphRows({
+        rows: [row],
+        detached: false,
+        currentBranch: 'feat/bar',
+        currentUpstream: null,
+        stashes: [],
+        laneLayoutByRow: layout.rows,
+        repoPath: '/tmp/repo',
+      }),
+    )
+
+    expect(html).toContain(
+      'href="/compare?repo=%2Ftmp%2Frepo&amp;base=refs%2Fheads%2Fmain&amp;target=refs%2Fheads%2Ffeat%2Fbar"',
+    )
+    expect(html).toContain(
+      'href="/compare?repo=%2Ftmp%2Frepo&amp;base=refs%2Fremotes%2Forigin%2Frelease&amp;target=refs%2Fheads%2Ffeat%2Fbar"',
+    )
+  })
+
+  test('links header compare to defaultBranch on feature branches and plain Compare on defaultBranch', () => {
+    const base = {
+      ok: true as const,
+      rows: [],
+      worktree: { staged: [], unstaged: [], untracked: [] },
+      previewStash: { stashes: [] },
+      repoPath: '/tmp/repo',
+      serverPid: 1,
+      graphCommitLimit: 50,
+      graphNextLimit: 100,
+      showLoadMore: false,
+      defaultBranch: 'main',
+    }
+    const onFeature = renderToString(
+      GraphFragment({
+        ...base,
+        head: { kind: 'branch', name: 'feat/bar', sha: 'a'.repeat(40) },
+      }),
+    )
+    expect(onFeature).toContain('vs main')
+    expect(onFeature).toContain(
+      'href="/compare?repo=%2Ftmp%2Frepo&amp;base=refs%2Fheads%2Fmain&amp;target=refs%2Fheads%2Ffeat%2Fbar"',
+    )
+
+    const onMain = renderToString(
+      GraphFragment({
+        ...base,
+        head: { kind: 'branch', name: 'main', sha: 'a'.repeat(40) },
+      }),
+    )
+    expect(onMain).not.toContain('vs main')
+    expect(onMain).toContain('href="/compare?repo=%2Ftmp%2Frepo"')
+  })
+
+  test('hides zero line counts when only untracked files are present', () => {
+    const untrackedOnly = renderToString(
+      WorkTreeFragment({
+        staged: [],
+        unstaged: [],
+        untracked: [{ path: 'new.txt', mark: '??' }],
+        repoPath: '/tmp/repo',
+        currentSha: 'a'.repeat(40),
+        previewStash: { stashes: [] },
+      }),
+    )
+    expect(untrackedOnly).toContain('Uncommitted changes')
+    expect(untrackedOnly).toContain('1 file')
+    expect(untrackedOnly).not.toContain('+0')
+    expect(untrackedOnly).not.toContain('−0')
+    expect(untrackedOnly).toContain(
+      'href="/compare?repo=%2Ftmp%2Frepo&amp;base=HEAD&amp;target=worktree"',
+    )
+
+    const withLines = renderToString(
+      WorkTreeFragment({
+        staged: [{ path: 'a.ts', mark: 'M', added: 3, deleted: 1 }],
+        unstaged: [{ path: 'a.ts', mark: 'M', added: 2, deleted: 0 }],
+        untracked: [],
+        repoPath: '/tmp/repo',
+        currentSha: 'a'.repeat(40),
+        previewStash: { stashes: [] },
+      }),
+    )
+    expect(withLines).toContain('1 file')
+    expect(withLines).toContain('+5')
+    expect(withLines).toContain('−1')
   })
 })

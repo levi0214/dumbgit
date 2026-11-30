@@ -1200,6 +1200,18 @@ body.main-grid-dragging {
   border-bottom: 1px solid var(--border);
   background: #2d2d30;
 }
+.diff-summary:not(.diff-worktree-file) > .diff-head {
+  padding: 12px 14px 10px;
+}
+.diff-subject {
+  color: var(--fg);
+  word-break: break-word;
+}
+.diff-summary:not(.diff-worktree-file) > .diff-head > .diff-subject {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
 /* Repo page: the commit reader sits flush beside the graph. */
 .main-grid > .diff-panel {
   border: 0;
@@ -1239,18 +1251,6 @@ body.main-grid-dragging {
   padding: 10px 12px 12px;
   border: 1px solid var(--border);
   border-radius: 6px;
-}
-.diff-summary:not(.diff-worktree-file) > .diff-head {
-  padding: 12px 14px 10px;
-}
-.diff-subject {
-  color: var(--fg);
-  word-break: break-word;
-}
-.diff-summary:not(.diff-worktree-file) > .diff-head > .diff-subject {
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.4;
 }
 .diff-subject .msg-type {
   font-weight: 400;
@@ -2466,12 +2466,19 @@ const REPO_BAR_SCRIPT = `
     if (e.target && e.target.id === 'repo-bar') revealCurrent();
   });
   // Edits in other repos fire no ref events, so poll like the Workspace does.
-  // An open switcher is left alone so the filter and focus survive.
+  // An open switcher is left alone so the filter and focus survive — including
+  // when a poll that started before opening lands while the popover is open.
+  document.addEventListener('htmx:beforeSwap', function (e) {
+    if (!e.detail || !e.detail.target || e.detail.target.id !== 'repo-bar') return;
+    var switcher = document.getElementById('repo-switcher');
+    if (switcher && switcher.matches(':popover-open')) e.detail.shouldSwap = false;
+  });
   setInterval(function () {
     if (document.visibilityState !== 'visible' || typeof htmx === 'undefined') return;
     var switcher = document.getElementById('repo-switcher');
     if (!switcher || switcher.matches(':popover-open')) return;
     var bar = document.getElementById('repo-bar');
+    if (!bar || !bar.dataset.repo) return;
     // The bar names its repo itself: Compare pages carry no body-level repo.
     htmx.ajax('GET', '/fragment/repo-bar?repo=' + encodeURIComponent(bar.dataset.repo), { target: '#repo-bar', swap: 'outerHTML' });
   }, 5000);
