@@ -23,6 +23,7 @@ import {
   pull,
   push,
   restorePreviewStash,
+  spawnGit,
   stashFilePatch,
   stashSummary,
   togglePreviewStash,
@@ -124,17 +125,27 @@ function parseServerArgv(): {
 
 const BOOT = parseServerArgv()
 
+/** The branch "vs …" compares against; Compare itself defaults to main. */
+async function localDefaultBranch(repoPath: string): Promise<string | undefined> {
+  for (const name of ['main', 'master']) {
+    const r = await spawnGit(['show-ref', '--verify', '--quiet', `refs/heads/${name}`], repoPath)
+    if (r.code === 0) return name
+  }
+  return undefined
+}
+
 async function loadGraph(
   repoPath: string,
   limit?: number,
 ): Promise<GraphFragmentProps> {
   const graphCommitLimit = clampGraphCommitLimit(limit ?? GRAPH_COMMIT_DEFAULT)
   try {
-    const [head, rows, worktree, previewStash] = await Promise.all([
+    const [head, rows, worktree, previewStash, defaultBranch] = await Promise.all([
       headInfo(repoPath),
       logGraphRows(graphCommitLimit, repoPath),
       workTreeSummary(repoPath),
       previewStashUiState(repoPath),
+      localDefaultBranch(repoPath),
     ])
     const commitRows = rows.length
     const graphNextLimit = Math.min(
@@ -147,6 +158,7 @@ async function loadGraph(
       rows,
       worktree,
       previewStash,
+      defaultBranch,
       repoPath,
       serverPid: process.pid,
       graphCommitLimit,
@@ -550,7 +562,15 @@ app.get('/compare', async (c) => {
       && c.req.header('HX-History-Restore-Request') !== 'true') {
     return c.html(<CompareReader {...props} />)
   }
-  return c.html(<Layout title={`Compare · ${props.name}`}><CompareView {...props} /></Layout>)
+  const barRepos = await loadRepoBarRepos()
+  return c.html(
+    <Layout title={`Compare · ${props.name}`}>
+      <div class="compare-shell">
+        <RepoBar repoPath={repo} repos={barRepos} />
+        <CompareView {...props} />
+      </div>
+    </Layout>,
+  )
 })
 
 app.get('/workspace', (c) => {
@@ -766,6 +786,7 @@ app.get('/fragment/graph/log', async (c) => {
       <GraphLogFragment
         head={head}
         rows={rows}
+        repoPath={repoPath}
         previewStash={previewStash}
         graphCommitLimit={graphCommitLimit}
         graphNextLimit={graphNextLimit}

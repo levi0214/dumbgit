@@ -501,7 +501,7 @@ export function CompareView(props: CompareViewProps) {
       hx-get="/compare" hx-trigger="submit, change[event.target.tagName === 'SELECT']"
       hx-select="#compare-results" hx-target="#compare-results" hx-swap="outerHTML"
       hx-sync="closest .compare-page:replace" hx-push-url="true">
-    <header class="compare-toolbar"><a href="/">← Workspace</a><a href={'/repo?repo=' + encodeURIComponent(props.repo)}>{props.name}</a><strong title="Direct comparison of two versions, using their tips rather than a merge base.">Compare</strong>
+    <header class="compare-toolbar"><a class="compare-back" href={'/repo?repo=' + encodeURIComponent(props.repo)}>‹ Graph</a><span class="compare-crumb-sep" aria-hidden="true">/</span><strong title="Direct comparison of two versions, using their tips rather than a merge base.">Compare</strong>
       <button type="button" class="compare-refresh" hx-get="/compare" hx-trigger="click" hx-include="closest form"
         data-compare-refresh title="Reload this comparison manually">Refresh</button>
     </header>

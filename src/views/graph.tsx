@@ -31,6 +31,8 @@ export type GraphFragmentProps =
       /** Next limit for “load more” (`min(limit + step, max)`). */
       graphNextLimit: number
       showLoadMore: boolean
+      /** Local default branch (main or master), if it exists. */
+      defaultBranch?: string
       swapOob?: boolean
     }
   | {
@@ -48,10 +50,15 @@ export type GraphLogFragmentProps = {
   graphCommitLimit: number
   graphNextLimit: number
   showLoadMore: boolean
+  /** Enables Compare links on branch chips; absent in read-only cards. */
+  repoPath?: string
 }
 
 const TAG_ICO = raw(
   `<svg class="tag-ico" xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>`,
+)
+const COMPARE_ICO = raw(
+  `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M13 6h3a2 2 0 0 1 2 2v7.5"/><path d="m15 9-2-3 2-3"/><path d="M11 18H8a2 2 0 0 1-2-2V8.5"/><path d="m9 15 2 3-2 3"/></svg>`,
 )
 const REF_BRANCH_ICO = raw(
   `<svg class="ref-branch-ico" xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M6 7v10M8 17c6 0 8-3 8-10"/></svg>`,
@@ -190,7 +197,8 @@ export function graphCommitIsHead(decorateRaw: string): boolean {
 const GRAPH_COL_WIDTH = 8
 const GRAPH_ROW_HEIGHT = 16
 const GRAPH_NODE_RADIUS = 3.2
-const GRAPH_LINE_OVERLAP = 4
+/** Covers the vertical padding between rows so lanes stay continuous. */
+const GRAPH_LINE_OVERLAP = 6
 /** Stable graph/description boundary without Git Graph's very wide empty gutter. */
 const GRAPH_COLUMN_MIN = 48
 const GRAPH_COLUMN_MIN_COMPACT = 32
@@ -755,6 +763,18 @@ export function relTimeAgo(iso: string): string {
   return `${Math.floor(day / 365)}y`
 }
 
+/** Compare links always read "from base, to where I am". */
+export function compareHref(repoPath: string, base?: string, target?: string): string {
+  const params = new URLSearchParams({ repo: repoPath })
+  if (base) params.set('base', base)
+  if (target) params.set('target', target)
+  return `/compare?${params}`
+}
+
+function branchRef(token: DecorationToken): string {
+  return token.kind === 'remote' ? `refs/remotes/${token.name}` : `refs/heads/${token.name}`
+}
+
 function GraphCommitLine(props: {
   row: GraphCommitRow
   detached: boolean
@@ -766,6 +786,7 @@ function GraphCommitLine(props: {
   diffUrl?: string
   diffTarget?: string
   workspaceRepoPath?: string
+  repoPath?: string
 }) {
   const {
     shaFull,
@@ -862,16 +883,27 @@ function GraphCommitLine(props: {
               ) : null}
             </>
           ) : (
-            <button
-              type="button"
-              class="inline-action-btn branch-prefix-action"
-              title={`Switch to ${branchPrefixSwitch} · git switch ${branchPrefixSwitch}`}
-              hx-post={`/api/checkout/branch?name=${encodeURIComponent(branchPrefixSwitch)}`}
-              hx-target="#graph"
-              hx-swap="outerHTML"
-            >
-              switch
-            </button>
+            <>
+              <button
+                type="button"
+                class="inline-action-btn branch-prefix-action"
+                title={`Switch to ${branchPrefixSwitch} · git switch ${branchPrefixSwitch}`}
+                hx-post={`/api/checkout/branch?name=${encodeURIComponent(branchPrefixSwitch)}`}
+                hx-target="#graph"
+                hx-swap="outerHTML"
+              >
+                switch
+              </button>
+              {props.repoPath && branchPrefixToken ? (
+                <a
+                  class="inline-action-btn branch-prefix-action"
+                  title={`Compare ${branchPrefix} with ${props.currentBranch ?? 'HEAD'}`}
+                  href={compareHref(props.repoPath, branchRef(branchPrefixToken), props.currentBranch ? `refs/heads/${props.currentBranch}` : 'HEAD')}
+                >
+                  compare
+                </a>
+              ) : null}
+            </>
           )}
         </span>
       ) : null}
@@ -1137,11 +1169,11 @@ function GraphStashLine(props: {
 
 function HeadLine(props: { head: HeadInfo }) {
   const short = props.head.sha.slice(0, 7)
-  let prefix = 'Detached at:'
+  let prefix = 'detached at'
   let label = short
   let tip = `detached at ${short}`
   if (props.head.kind === 'branch') {
-    prefix = 'On branch:'
+    prefix = 'on'
     label = props.head.name
     tip = `${props.head.name} at ${short}`
   }
@@ -1166,6 +1198,7 @@ export function GraphRows(props: {
   compact?: boolean
   readonly?: boolean
   workspaceRepoPath?: string
+  repoPath?: string
   diffUrlForSha?: (sha: string) => string
   diffTarget?: string
 }) {
@@ -1235,6 +1268,7 @@ export function GraphRows(props: {
               graphColumnWidth={columnWidth}
               readonly={props.readonly}
               workspaceRepoPath={props.workspaceRepoPath}
+              repoPath={props.repoPath}
               diffUrl={props.diffUrlForSha?.(r.row.shaFull)}
               diffTarget={props.diffTarget}
             />
@@ -1274,6 +1308,7 @@ export function GraphTailFragment(props: {
   laneLayoutByRow: GraphLaneLayoutRow[]
   nextLimit: number
   showLoadMore: boolean
+  repoPath?: string
 }) {
   return (
     <>
@@ -1284,6 +1319,7 @@ export function GraphTailFragment(props: {
         currentUpstream={props.currentUpstream}
         stashes={props.stashes}
         laneLayoutByRow={props.laneLayoutByRow}
+        repoPath={props.repoPath}
       />
       <GraphLoadMore
         nextLimit={props.nextLimit}
@@ -1318,6 +1354,7 @@ export function GraphLogFragment(props: GraphLogFragmentProps) {
             laneLayoutByRow={laneLayout.rows}
             nextLimit={props.graphNextLimit}
             showLoadMore={props.showLoadMore}
+            repoPath={props.repoPath}
           />
         )}
       </div>
@@ -1370,13 +1407,25 @@ export function GraphFragment(props: GraphFragmentProps) {
             </button>
           </div>
         ) : null}
-        <a
-          class="graph-compare-link"
-          href={'/compare?repo=' + encodeURIComponent(props.repoPath)}
-          title="Compare branches or working tree"
-        >
-          Compare
-        </a>
+        {head.kind === 'branch' && props.defaultBranch && props.defaultBranch !== head.name ? (
+          <a
+            class="graph-compare-link"
+            href={compareHref(props.repoPath, `refs/heads/${props.defaultBranch}`, `refs/heads/${head.name}`)}
+            title={`Compare ${head.name} with ${props.defaultBranch}`}
+          >
+            {COMPARE_ICO}
+            vs {props.defaultBranch}
+          </a>
+        ) : (
+          <a
+            class="graph-compare-link"
+            href={compareHref(props.repoPath)}
+            title="Compare branches or working tree"
+          >
+            {COMPARE_ICO}
+            Compare
+          </a>
+        )}
       </div>
       <WorkTreeFragment
         {...worktree}
@@ -1387,6 +1436,7 @@ export function GraphFragment(props: GraphFragmentProps) {
       <GraphLogFragment
         head={head}
         rows={rows}
+        repoPath={props.repoPath}
         previewStash={props.previewStash}
         graphCommitLimit={props.graphCommitLimit}
         graphNextLimit={props.graphNextLimit}

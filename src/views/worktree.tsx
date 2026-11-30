@@ -104,7 +104,7 @@ export function WorkTreeFragment(
         class="worktree-panel worktree-clean-panel"
         data-repo={repoPath}
       >
-        <span class="worktree-clean">no changes</span>
+        <span class="worktree-clean">Working tree clean</span>
         {restoreBtn ? <span class="wt-clean-stash-slot">{restoreBtn}</span> : null}
       </div>
     )
@@ -126,23 +126,41 @@ export function WorkTreeFragment(
         ...untracked.map((entry) => ({ entry, kind: 'untracked' as const })),
       ]
 
-  // Save aside is worktree-wide (stashes staged + unstaged + untracked), not
-  // tied to any one bucket. Park it on the topmost rendered section so it sits
-  // above everything and reads as "set aside the whole worktree" — putting it
-  // on the bottom section would suggest it only touches that bucket.
-  const sections: Array<{ title: string; rows: typeof stagedRows | typeof changeRows }> = []
+  const files = new Set([...staged, ...unstaged, ...untracked].map((e) => e.path)).size
+  let added = 0
+  let deleted = 0
+  for (const e of [...staged, ...unstaged]) {
+    added += e.added ?? 0
+    deleted += e.deleted ?? 0
+  }
+
+  // The summary already says these are changes; only a staged split needs a label.
+  const sections: Array<{ title?: string; rows: typeof stagedRows | typeof changeRows }> = []
   if (hasStaged) sections.push({ title: 'ready to commit', rows: stagedRows })
-  if (changeRows.length > 0) sections.push({ title: 'changes', rows: changeRows })
+  if (changeRows.length > 0) sections.push({ title: hasStaged ? 'not staged' : undefined, rows: changeRows })
 
   return (
     <div id="worktree" class="worktree-panel" data-repo={repoPath}>
+      {/* Save aside is worktree-wide, so it sits on the summary, not on one bucket. */}
+      <div class="wt-summary">
+        <span class="wt-summary-title">Uncommitted changes</span>
+        <span class="wt-summary-stat">
+          <span>{files} {files === 1 ? 'file' : 'files'}</span>
+          <span class="file-num-add">+{added}</span>
+          <span class="file-num-del">−{deleted}</span>
+        </span>
+        <a
+          class="wt-review"
+          href={`/compare?${new URLSearchParams({ repo: repoPath, base: 'HEAD', target: 'worktree' })}`}
+          title="Compare HEAD with the working tree"
+        >
+          Review
+        </a>
+        {stashBtn}
+      </div>
       <div class="worktree-body">
-        {sections.map((s, i) => (
-          <Section
-            title={s.title}
-            rows={s.rows}
-            action={i === 0 ? stashBtn : undefined}
-          />
+        {sections.map((s) => (
+          <Section title={s.title} rows={s.rows} />
         ))}
       </div>
     </div>
@@ -150,22 +168,20 @@ export function WorkTreeFragment(
 }
 
 function Section(props: {
-  title: string
+  title?: string
   rows: Array<{
     entry: WorkTreeEntry
     kind: 'staged' | 'unstaged' | 'untracked'
   }>
-  action?: unknown
 }) {
   if (props.rows.length === 0) return null
   return (
     <div class="wt-section">
-      <div class="wt-section-title">
-        <span>
+      {props.title ? (
+        <div class="wt-section-title">
           {props.title} <span class="wt-count">({props.rows.length})</span>
-        </span>
-        {props.action ? <span class="wt-section-action">{props.action}</span> : null}
-      </div>
+        </div>
+      ) : null}
       <ul class="wt-list">
         {props.rows.map(({ entry: e, kind }) => {
           const label = markLabel(e.mark)

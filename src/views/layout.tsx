@@ -3,12 +3,20 @@ import { raw } from 'hono/html'
 import HTMX_SCRIPT from '../vendor/htmx-2.0.10.min.txt' with { type: 'text' }
 
 const CSS = `
-.graph-compare-link { margin-left: auto; color: var(--muted); text-decoration: none; }
-.graph-compare-link:hover { color: var(--accent); }
+.graph-compare-link { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; height: 28px; padding: 0 10px; border: 1px solid #3a3a3a; border-radius: 6px; color: #c8c8c8; font-size: 12px; text-decoration: none; }
+.graph-compare-link:hover, .graph-compare-link:focus-visible { border-color: var(--accent); color: var(--accent); }
+.wt-review { padding: 2px 4px; color: var(--accent); font-size: 12px; text-decoration: none; }
+.wt-review:hover, .wt-review:focus-visible { color: #8cc2f0; text-decoration: underline; }
+a.inline-action-btn { text-decoration: none; }
 #compare-results { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .compare-form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .compare-page { height: 100%; display: flex; flex-direction: column; }
-.compare-toolbar { display: flex; align-items: center; gap: 18px; padding: 12px 18px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.compare-toolbar { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 16px; border-bottom: 1px solid var(--border); flex-wrap: wrap; font-size: 12.5px; }
+.compare-shell { height: 100%; display: flex; flex-direction: column; }
+.compare-shell > .compare-page { flex: 1; min-height: 0; height: auto; }
+.compare-page a.compare-back { color: var(--muted); }
+.compare-page a.compare-back:hover { color: var(--accent); }
+.compare-crumb-sep { color: #4a4a4a; }
 .compare-page a { color: var(--accent); text-decoration: none; }
 .compare-page button, .compare-page select, .compare-page input { font: inherit; color: var(--fg); background: #272727; border: 1px solid #484848; border-radius: 4px; padding: 6px 8px; }
 .compare-page button, .compare-page select { cursor: pointer; }
@@ -170,9 +178,6 @@ body {
   border-color: #555;
 }
 .page {
-  max-width: 1700px;
-  margin: 0 auto;
-  padding: 12px 16px;
   height: 100vh;
   display: flex;
   flex-direction: column;
@@ -180,11 +185,14 @@ body {
   overflow: hidden;
 }
 .repo-bar {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 2px;
-  min-height: 32px;
-  margin: -4px 0 8px;
+  min-height: 40px;
+  padding: 0 10px;
+  background: #181818;
+  border-bottom: 1px solid var(--border);
   font-size: 12px;
 }
 .repo-bar a { text-decoration: none; }
@@ -195,7 +203,6 @@ body {
   flex-shrink: 0;
   width: 28px;
   height: 28px;
-  margin-left: -6px;
   border-radius: 6px;
   color: var(--muted);
 }
@@ -251,7 +258,7 @@ body {
 .repo-bar-all:hover, .repo-bar-all:focus-visible { border-color: var(--accent); color: var(--fg); }
 .repo-bar-all-count { color: var(--muted); }
 .repo-switcher {
-  inset: 52px 16px auto auto;
+  inset: 46px 10px auto auto;
   width: min(380px, calc(100vw - 24px));
   max-height: min(560px, calc(100vh - 72px));
   margin: 0;
@@ -312,7 +319,7 @@ body {
 .repo-switcher-foot a { color: var(--accent); }
 @media (max-width: 600px) {
   .repo-bar-all-label { display: none; }
-  .repo-switcher { inset: 48px 8px auto 8px; width: auto; }
+  .repo-switcher { inset: 40px 0 auto 0; width: auto; border-radius: 0 0 8px 8px; }
   .repo-switcher-item { min-height: 44px; }
   .repo-switcher-foot span { display: none; }
 }
@@ -356,6 +363,15 @@ body {
   touch-action: none;
   user-select: none;
 }
+.main-resizer::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  background: var(--border);
+}
 .main-resizer:hover::after,
 body.main-grid-dragging .main-resizer::after {
   content: '';
@@ -372,10 +388,8 @@ body.main-grid-dragging {
   user-select: none;
 }
 .graph-root {
-  border: 1px solid var(--border);
-  border-radius: 6px;
   overflow: auto;
-  background: #252526;
+  background: var(--bg);
   height: 100%;
   min-height: 0;
   display: flex;
@@ -394,10 +408,10 @@ body.main-grid-dragging {
   color: var(--error);
 }
 .graph-head {
-  min-height: 48px;
-  padding: 8px 12px;
+  min-height: 44px;
+  padding: 6px 16px;
   border-bottom: 1px solid var(--border);
-  background: #2d2d30;
+  background: var(--bg);
   color: var(--accent);
   display: flex;
   align-items: center;
@@ -436,22 +450,42 @@ body.main-grid-dragging {
 }
 .head-label {
   font-weight: 700;
-  color: #ffffff;
+  color: var(--accent);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .worktree-panel {
   border-bottom: 1px solid var(--border);
-  font-size: 11px;
-  background: #252526;
+  font-size: 12px;
+  background: var(--bg);
 }
 .worktree-clean-panel {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 6px 12px 8px;
+  padding: 10px 16px;
+}
+.wt-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 10px 16px 4px;
+  font-size: 13px;
+}
+.wt-summary-title {
+  color: var(--modified);
+  font-weight: 700;
+}
+.wt-summary-stat {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 .wt-clean-stash-slot {
   margin-left: auto;
@@ -460,7 +494,26 @@ body.main-grid-dragging {
   color: var(--muted);
 }
 .worktree-body {
-  padding: 0 12px 8px;
+  padding: 0 16px 10px;
+}
+/* Save aside is a quiet action on the summary, like Compare on the branch line. */
+.wt-summary .wt-stash-btn {
+  padding: 2px 4px;
+  font-size: 12px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+}
+.wt-summary .wt-stash-btn:hover,
+.wt-summary .wt-stash-btn:focus-visible {
+  background: transparent;
+  color: var(--accent);
+}
+/* Only the summary totals carry red/green; per-file counts stay quiet. */
+.wt-list .file-num-add,
+.wt-list .file-num-del,
+.wt-list .file-num-new {
+  color: var(--muted);
 }
 .wt-stash-btn {
   font: inherit;
@@ -485,18 +538,16 @@ body.main-grid-dragging {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--accent);
+  color: var(--muted);
+  font-size: 11px;
   margin-bottom: 2px;
-}
-.wt-section-action {
-  margin-left: auto;
 }
 .wt-count {
   color: var(--muted);
 }
 .wt-list {
   margin: 0;
-  padding: 0 0 0 6px;
+  padding: 0 0 0 12px;
   list-style: none;
 }
 .wt-list li {
@@ -508,7 +559,7 @@ body.main-grid-dragging {
   font: inherit;
   border: none;
   background: transparent;
-  padding: 2px 6px;
+  padding: 3px 6px;
   margin: 0 -6px;
   cursor: pointer;
   text-align: left;
@@ -593,6 +644,9 @@ body.main-grid-dragging {
 .log-row:hover {
   background: rgba(255, 255, 255, 0.04);
 }
+.graph-root .log-row {
+  padding: 5px 16px 5px 12px;
+}
 .log-row-head {
   border-left-color: transparent;
 }
@@ -613,7 +667,7 @@ body.main-grid-dragging {
    and visually pairs with the diff panel chrome on the right. */
 .log-row-commit.log-row-viewing {
   box-shadow: inset 3px 0 0 0 var(--accent);
-  background: rgba(86, 156, 214, 0.14);
+  background: #2a2d30;
 }
 .log-row-other {
   height: 0;
@@ -1078,7 +1132,7 @@ body.main-grid-dragging {
   color: var(--muted);
 }
 .status-slot {
-  margin-bottom: 8px;
+  margin: 8px 16px 0;
 }
 .status-slot:empty {
   margin: 0;
@@ -1145,6 +1199,46 @@ body.main-grid-dragging {
   padding: 8px 12px;
   border-bottom: 1px solid var(--border);
   background: #2d2d30;
+}
+/* Repo page: the commit reader sits flush beside the graph. */
+.main-grid > .diff-panel {
+  border: 0;
+  border-radius: 0;
+  background: var(--bg);
+}
+.main-grid > .diff-panel > .diff-head {
+  padding: 18px 20px 14px;
+  border-bottom: 0;
+  background: transparent;
+}
+.main-grid > .diff-summary:not(.diff-worktree-file) > .diff-head > .diff-subject {
+  font-size: 16px;
+  font-weight: 700;
+}
+.main-grid > .diff-panel .diff-meta {
+  margin-top: 6px;
+  font-size: 12px;
+}
+.main-grid > .diff-panel > .diff-files-block {
+  margin: 0 20px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.main-grid > .diff-panel .diff-files-head {
+  padding: 8px 12px 6px;
+  border-bottom: 1px solid #2a2a2a;
+}
+.main-grid > .diff-panel .diff-files {
+  padding: 4px 12px;
+}
+.main-grid > .diff-panel .diff-file-btn {
+  padding: 5px 8px;
+}
+.main-grid > .diff-panel > .diff-patch-slot:not(:empty) {
+  margin: 0 20px 20px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
 }
 .diff-summary:not(.diff-worktree-file) > .diff-head {
   padding: 12px 14px 10px;
@@ -2345,6 +2439,9 @@ ensureRepoSync();
 
 const REPO_BAR_SCRIPT = `
 (function () {
+  // History restoration can reinsert this script. Install handlers and the poll once.
+  if (window.dumbgitRepoBarInstalled) return;
+  window.dumbgitRepoBarInstalled = true;
   function items(pop) {
     return Array.prototype.filter.call(pop.querySelectorAll('.repo-switcher-item'), function (a) { return !a.hidden; });
   }
@@ -2374,7 +2471,9 @@ const REPO_BAR_SCRIPT = `
     if (document.visibilityState !== 'visible' || typeof htmx === 'undefined') return;
     var switcher = document.getElementById('repo-switcher');
     if (!switcher || switcher.matches(':popover-open')) return;
-    htmx.ajax('GET', withRepo('/fragment/repo-bar'), { target: '#repo-bar', swap: 'outerHTML' });
+    var bar = document.getElementById('repo-bar');
+    // The bar names its repo itself: Compare pages carry no body-level repo.
+    htmx.ajax('GET', '/fragment/repo-bar?repo=' + encodeURIComponent(bar.dataset.repo), { target: '#repo-bar', swap: 'outerHTML' });
   }, 5000);
   document.addEventListener('toggle', function (e) {
     var pop = e.target;

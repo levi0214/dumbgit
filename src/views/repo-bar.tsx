@@ -70,7 +70,7 @@ export function RepoBar(props: {
   const others = repos.filter((repo) => !repo.active)
 
   return (
-    <nav id="repo-bar" class="repo-bar" aria-label="Repositories">
+    <nav id="repo-bar" class="repo-bar" aria-label="Repositories" data-repo={props.repoPath}>
       <a
         class="repo-bar-home"
         href={`/?repo=${encodeURIComponent(props.repoPath)}`}

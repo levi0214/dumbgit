@@ -77,7 +77,7 @@ describe('graphLaneLayout', () => {
       }),
     )
     expect(html).toMatch(
-      /d="M 20 -4 C[^"]*4 8"[^>]*stroke="#e653a8"/,
+      /d="M 20 -6 C[^"]*4 8"[^>]*stroke="#e653a8"/,
     )
   })
 
@@ -231,7 +231,7 @@ describe('graphLaneLayout', () => {
     expect(stashSvg).toContain('stroke="#39d353"')
     expect(html).toContain('class="ref-stash-ico"')
     expect(html).toContain('graph-stash-node')
-    expect(html).toContain('d="M 36 -4 C')
+    expect(html).toContain('d="M 36 -6 C')
     expect(html).toContain('class="stash-summary-btn"')
     expect(html).toContain('hx-get="/api/stash?ref=stash%40%7B0%7D"')
   })
