@@ -37,3 +37,15 @@ test('a file renamed and then edited counts once', async () => {
   ).toString()
   expect(html).toContain('<span>1 file</span>')
 })
+
+test('Save aside and Review need a first commit', async () => {
+  const render = (currentSha: string) => (
+    <WorkTreeFragment {...worktree} repoPath="/repo" currentSha={currentSha} previewStash={{ stashes: [] }} />
+  ).toString()
+  const withCommit = await render('abc')
+  expect(withCommit).toContain('Save aside')
+  expect(withCommit).toContain('Review')
+  const unborn = await render('')
+  expect(unborn).not.toContain('Save aside')
+  expect(unborn).not.toContain('Review')
+})

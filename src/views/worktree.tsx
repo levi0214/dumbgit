@@ -83,7 +83,8 @@ export function WorkTreeFragment(
       </button>
     ) : null
 
-  const stashBtn = dirty ? (
+  // Git cannot stash before the first commit.
+  const stashBtn = dirty && props.currentSha ? (
     <button
       type="button"
       class="wt-stash-btn"
