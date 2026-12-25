@@ -43,7 +43,7 @@ for (const includeUntracked of [false, true]) {
       expect(files.find((f) => f.path === 'staged.txt')).toMatchObject({ status: 'M', added: 1, deleted: 1 })
       expect(files.find((f) => f.path === 'deleted.txt')).toMatchObject({ status: 'D', added: 0, deleted: 1 })
       expect(files.find((f) => f.path === 'added.txt')).toMatchObject({ status: 'A', added: 1, deleted: 0 })
-      expect(files.find((f) => f.path === 'old.txt → renamed.txt')?.status).toBe('R100')
+      expect(files.find((f) => f.path === 'renamed.txt')).toMatchObject({ status: 'R100', oldPath: 'old.txt' })
       const patch = await stashFilePatch('stash@{0}', 'tracked.txt', files, root)
       if (!patch.ok) throw new Error(patch.stderr)
       expect(patch.patch).toContain('-line 15\n+line 15 changed')
@@ -54,7 +54,7 @@ for (const includeUntracked of [false, true]) {
         ['staged.txt', '-before\n+after'],
         ['added.txt', '+staged new file'],
         ['deleted.txt', '-remove me'],
-        ['old.txt → renamed.txt', 'rename from old.txt\nrename to renamed.txt'],
+        ['renamed.txt', 'rename from old.txt\nrename to renamed.txt'],
       ]) {
         const result = await stashFilePatch('stash@{0}', name!, undefined, root)
         if (!result.ok) throw new Error(result.stderr)

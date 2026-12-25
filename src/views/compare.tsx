@@ -4,6 +4,7 @@ import { raw } from 'hono/html'
 import type { CompareFile, CompareResult } from '../compare'
 import { parseDiff, type DiffRow } from './diff'
 import { highlightLines, syntaxSpans, type SyntaxToken } from './syntax'
+import { pathText } from './text'
 
 type CodeRow = Extract<DiffRow, { kind: 'ctx' | 'add' | 'del' }>
 const MAX_DISPLAY_ROWS = 5000
@@ -418,8 +419,7 @@ const COMPARE_SCRIPT = `
 
 function compareFileTitle(file: CompareFile): string {
   const status = ({ A: 'Added', D: 'Deleted', R: 'Renamed', C: 'Copied', M: 'Modified', T: 'Type changed' } as Record<string, string>)[file.status[0]!] ?? file.status
-  const path = file.oldPath ? `${file.oldPath} → ${file.path}` : file.path
-  return `${status} · ${path}`
+  return `${status} · ${pathText(file)}`
 }
 
 type CompareViewProps = { repo: string; name: string; scope: string; result?: CompareResult; error?: string }
@@ -446,7 +446,7 @@ export function CompareReader(props: CompareViewProps) {
         <label><select name="base" aria-label="Base version">{branchOptions(r?.base)}</select></label>
         <label><select name="target" aria-label="Target version" title="Working tree includes staged and unstaged tracked changes; untracked files are excluded.">{branchOptions(r?.target, true)}</select></label>
       </div>
-      {props.error ? <pre class="compare-message" role="alert">{props.error}</pre> : r?.selected ? <><div class="compare-file-head"><span>{r.selected.oldPath ? `${r.selected.oldPath} → ` : ''}{r.selected.path}</span></div><SplitDiff patch={r.patch} file={r.selected} /></> : <p class="compare-message">No differences{props.scope ? ' in this path' : ''}.</p>}
+      {props.error ? <pre class="compare-message" role="alert">{props.error}</pre> : r?.selected ? <><div class="compare-file-head"><span>{pathText(r.selected)}</span></div><SplitDiff patch={r.patch} file={r.selected} /></> : <p class="compare-message">No differences{props.scope ? ' in this path' : ''}.</p>}
     </section>
   )
 }

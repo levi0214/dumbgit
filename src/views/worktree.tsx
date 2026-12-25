@@ -208,7 +208,7 @@ function Section(props: {
               >
                 <span class={`wt-mark file-${e.mark[0] ?? '_'}`}>{e.mark.startsWith('R') ? 'R' : e.mark}</span>
                 <span class="wt-path">
-                  <PathLabel path={e.path} />
+                  <PathLabel path={e.path} oldPath={e.oldPath} />
                 </span>
                 <WorkTreeNums entry={e} kind={kind} />
               </button>

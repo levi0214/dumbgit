@@ -41,9 +41,9 @@ test('image previews follow worktree, index, commit, rename and deletion version
     expect(decode(await commitFilePatch(sha, name, undefined, repo))).toBe(old)
     git(repo, 'reset', '--hard', 'HEAD')
     git(repo, 'mv', name, 'renamed.svg')
-    expect(decode(await workTreeFilePatch('staged', `${name} → renamed.svg`, repo))).toBe(old)
+    expect(decode(await workTreeFilePatch('staged', 'renamed.svg', repo))).toBe(old)
     git(repo, 'commit', '-m', 'test(image): rename image')
-    expect(decode(await commitFilePatch(git(repo, 'rev-parse', 'HEAD'), `${name} → renamed.svg`, undefined, repo))).toBe(old)
+    expect(decode(await commitFilePatch(git(repo, 'rev-parse', 'HEAD'), 'renamed.svg', undefined, repo))).toBe(old)
     rmSync(path.join(repo, 'renamed.svg'))
     const deleted = await workTreeFilePatch('unstaged', 'renamed.svg', repo)
     expect(decode(deleted)).toBe(old)
@@ -69,7 +69,7 @@ test('all file panels render SVG as an isolated image instead of inline markup',
   const panels = [
     <DiffPatchBody text="" image={image} />,
     <WorkspacePatch patch="" image={image} />,
-    <WorkTreeDiffPanel ok={true} kind="staged" displayPath="image.svg" absolutePath="/repo/image.svg" patch="" image={image} />,
+    <WorkTreeDiffPanel ok={true} kind="staged" path="image.svg" absolutePath="/repo/image.svg" patch="" image={image} />,
   ]
   for (const panel of panels) {
     const html = await panel.toString()

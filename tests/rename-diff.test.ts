@@ -27,7 +27,8 @@ for (const changed of [false, true]) {
         if (changed) writeFileSync(join(root, 'new[1].txt'), before.replace('line 15\n', 'edited line 15\n'))
         if (kind === 'unstaged') git('--literal-pathspecs', 'add', '-N', 'new[1].txt')
         else git('add', '.')
-        const displayPath = 'old[1].txt → new[1].txt'
+        const filePath = 'new[1].txt'
+        const names = { path: filePath, oldPath: 'old[1].txt' }
         let patch
         if (kind === 'commit') {
           git('commit', '-qm', 'test: rename file')
@@ -35,11 +36,13 @@ for (const changed of [false, true]) {
           const summary = await commitSummary(sha, {}, root)
           if (!summary.ok) throw new Error(summary.stderr)
           expect(summary.value.files[0]?.status.startsWith('R')).toBe(true)
-          patch = await commitFilePatch(sha, displayPath, undefined, root)
+          expect(summary.value.files[0]).toMatchObject(names)
+          patch = await commitFilePatch(sha, filePath, undefined, root)
         } else {
           const summary = await workTreeSummary(root)
           expect(summary[kind][0]?.mark.startsWith('R')).toBe(true)
-          patch = await workTreeFilePatch(kind, displayPath, root)
+          expect(summary[kind][0]).toMatchObject(names)
+          patch = await workTreeFilePatch(kind, filePath, root)
         }
         if (!patch.ok) throw new Error(patch.stderr)
         expect(patch.patch).toContain('rename from old[1].txt\nrename to new[1].txt')

@@ -15,14 +15,20 @@ export function CommitSubject(props: { subject: string }) {
   )
 }
 
+/** The one place a rename or copy becomes `old → new`; data keeps both paths. */
+export function pathText(file: { path: string; oldPath?: string }): string {
+  return file.oldPath ? `${file.oldPath} → ${file.path}` : file.path
+}
+
 /** File path with a quieter directory, so the file name leads. */
-export function PathLabel(props: { path: string }) {
-  const cut = props.path.lastIndexOf('/') + 1
-  if (cut === 0) return <>{props.path}</>
+export function PathLabel(props: { path: string; oldPath?: string }) {
+  const text = pathText(props)
+  const cut = text.lastIndexOf('/') + 1
+  if (cut === 0) return <>{text}</>
   return (
     <>
-      <span class="path-dir">{props.path.slice(0, cut)}</span>
-      {props.path.slice(cut)}
+      <span class="path-dir">{text.slice(0, cut)}</span>
+      {text.slice(cut)}
     </>
   )
 }

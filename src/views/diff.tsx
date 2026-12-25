@@ -1,7 +1,7 @@
 /** @jsxImportSource hono/jsx */
 import { raw } from 'hono/html'
 import type {
-  CommitFile,
+  ChangedFile,
   ImagePreview,
   CommitSummary,
   TagInfo,
@@ -9,7 +9,7 @@ import type {
   WorkTreeChangeKind,
 } from '../git'
 import { CopyButton } from './copy'
-import { CommitSubject, PathLabel } from './text'
+import { CommitSubject, PathLabel, pathText } from './text'
 import { highlightLines, syntaxSpans, type SyntaxToken } from './syntax'
 
 const TAG_ICO = raw(
@@ -313,7 +313,7 @@ function DiffRowView({ row, syntax }: { row: DiffRow; syntax?: SyntaxToken[] }) 
   )
 }
 
-function FileNums(props: { file: CommitFile }) {
+function FileNums(props: { file: ChangedFile }) {
   const { file: f } = props
   if (f.binary) {
     return <span class="file-num file-num-binary">binary</span>
@@ -343,7 +343,7 @@ function emptyLineStats(): CommitLineStats {
   return { added: 0, deleted: 0 }
 }
 
-export function summarizeCommitFiles(files: CommitFile[]): CommitLineStats {
+export function summarizeCommitFiles(files: ChangedFile[]): CommitLineStats {
   const stats = emptyLineStats()
   for (const file of files) {
     const added =
@@ -426,7 +426,8 @@ export type WorkTreeDiffPanelProps =
   | {
       ok: true
       kind: WorkTreeChangeKind
-      displayPath: string
+      path: string
+      oldPath?: string
       absolutePath: string
       patch: string
       image?: ImagePreview
@@ -447,19 +448,20 @@ export function WorkTreeDiffPanel(props: WorkTreeDiffPanelProps) {
     )
   }
 
+  const label = pathText(props)
   const actionUrl = (op: WorkTreeActionOp) =>
-    `/api/worktree/action?op=${op}&kind=${props.kind}&path=${encodeURIComponent(props.displayPath)}`
+    `/api/worktree/action?op=${op}&kind=${props.kind}&path=${encodeURIComponent(props.path)}`
   const primary =
     props.kind === 'staged'
       ? {
           op: 'unstage' as const,
           label: 'unstage',
-          title: `git reset -- ${props.displayPath}`,
+          title: `git reset -- ${label}`,
         }
       : {
           op: 'stage' as const,
           label: 'stage',
-          title: `git add -- ${props.displayPath}`,
+          title: `git add -- ${label}`,
         }
 
   const patch = props.patch.trim()
@@ -469,7 +471,7 @@ export function WorkTreeDiffPanel(props: WorkTreeDiffPanelProps) {
       id="diff"
       class="diff-panel diff-summary diff-worktree-file"
       data-worktree-kind={props.kind}
-      data-worktree-path={props.displayPath}
+      data-worktree-path={props.path}
     >
       <div class="diff-head">
         <div
@@ -477,8 +479,8 @@ export function WorkTreeDiffPanel(props: WorkTreeDiffPanelProps) {
           data-copy={props.absolutePath}
           title={props.absolutePath}
         >
-          <span class="diff-subject-path">{props.displayPath}</span>
-          <CopyButton title={`copy path for ${props.displayPath}`} />
+          <span class="diff-subject-path">{label}</span>
+          <CopyButton title={`copy path for ${label}`} />
         </div>
         <div class="worktree-head-actions">
           {props.compareUrl ? (
@@ -503,7 +505,7 @@ export function WorkTreeDiffPanel(props: WorkTreeDiffPanelProps) {
             <button
               type="button"
               class="worktree-action-btn worktree-action-danger"
-              title={`Discard changes to ${props.displayPath}? This cannot be undone.`}
+              title={`Discard changes to ${label}? This cannot be undone.`}
               data-confirm-label="confirm discard"
               hx-post={actionUrl('discard')}
               hx-swap="none"
@@ -515,7 +517,7 @@ export function WorkTreeDiffPanel(props: WorkTreeDiffPanelProps) {
       </div>
       <div id="diff-patch-slot" class="diff-patch-slot diff-patch-slot-inline">
         {patch || props.image ? (
-          <DiffPatchBody text={props.patch} path={props.displayPath} image={props.image} />
+          <DiffPatchBody text={props.patch} path={props.path} image={props.image} />
         ) : (
           <pre class="diff-body diff-patch-empty">(no diff)</pre>
         )}
@@ -596,7 +598,7 @@ export function DiffPanel(props: DiffPanelProps) {
                   <button
                     type="button"
                     class="diff-file-btn"
-                    title={f.path}
+                    title={pathText(f)}
                     hx-get={fileUrl}
                     hx-target="#diff-patch-slot"
                     hx-swap="innerHTML"
@@ -605,7 +607,7 @@ export function DiffPanel(props: DiffPanelProps) {
                       {f.status.startsWith('R') ? 'R' : f.status}
                     </span>
                     <span class="file-path">
-                      <PathLabel path={f.path} />
+                      <PathLabel path={f.path} oldPath={f.oldPath} />
                     </span>
                     <FileNums file={f} />
                   </button>

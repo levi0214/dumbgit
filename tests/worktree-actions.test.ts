@@ -80,7 +80,7 @@ test('background reads neither rewrite the index nor report untouched content', 
   expect((await compare(root, { base: 'HEAD', target: 'worktree' })).files).toEqual([])
 })
 
-for (const name of ['笔记.md', 'tab\there.txt', 'quo"te.txt', ' spaced .txt']) {
+for (const name of ['笔记.md', 'tab\there.txt', 'quo"te.txt', ' spaced .txt', 'a → b.txt']) {
   test(`lists, stages, unstages and shows ${JSON.stringify(name)}`, async () => {
     write(name, 'one\n')
     expect((await workTreeSummary(root)).untracked.map((e) => e.path)).toEqual([name])
@@ -108,7 +108,7 @@ test('unstaging a rename restores both sides of the index', async () => {
   write('old.txt', 'one\ntwo\nthree\n')
   commitAll('test: initial')
   git('mv', 'old.txt', 'new.txt')
-  expect(await applyWorkTreeAction('staged', 'unstage', 'old.txt → new.txt', root)).toEqual({ ok: true })
+  expect(await applyWorkTreeAction('staged', 'unstage', 'new.txt', root)).toEqual({ ok: true })
   expect(git('diff', '--cached', '--name-only')).toBe('')
   expect(read('new.txt')).toBe('one\ntwo\nthree\n')
 })
@@ -119,7 +119,7 @@ test('discarding an unstaged rename brings the old file back', async () => {
   commitAll('test: initial')
   renameSync(join(root, 'old.txt'), join(root, 'new.txt'))
   git('add', '-N', 'new.txt')
-  expect(await applyWorkTreeAction('unstaged', 'discard', 'old.txt → new.txt', root)).toEqual({ ok: true })
+  expect(await applyWorkTreeAction('unstaged', 'discard', 'new.txt', root)).toEqual({ ok: true })
   expect(read('old.txt')).toBe('one\ntwo\nthree\n')
 })
 

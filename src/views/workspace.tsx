@@ -13,7 +13,7 @@ import type {
 } from '../git'
 import { DiffPanel, DiffPatchBody } from './diff'
 import { GraphRows, graphLaneLayout } from './graph'
-import { PathLabel } from './text'
+import { PathLabel, pathText } from './text'
 
 export type WorkspaceRepoSnapshot =
   | {
@@ -461,7 +461,7 @@ function WorkspaceWorktreeFile(props: {
       <button
         type="button"
         class="diff-file-btn"
-        title={`${props.kind} · ${props.entry.path}`}
+        title={`${props.kind} · ${pathText(props.entry)}`}
         hx-get={fileUrl}
         hx-target="#diff-patch-slot"
         hx-swap="innerHTML"
@@ -472,7 +472,7 @@ function WorkspaceWorktreeFile(props: {
           {props.entry.mark.startsWith('R') ? 'R' : props.entry.mark}
         </span>
         <span class="file-path">
-          <PathLabel path={props.entry.path} />
+          <PathLabel path={props.entry.path} oldPath={props.entry.oldPath} />
         </span>
         <WorkspaceFileNums file={props.entry} />
       </button>

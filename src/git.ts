@@ -349,16 +349,14 @@ export async function createBranchAt(
 }
 
 // Commit summaries, file lists, and patches.
-export type CommitFile = {
+export type ChangedFile = {
   status: string
-  /** Display label; renames and copies use `old → new`. */
   path: string
-  /** Real old and new paths behind a rename or copy label. */
-  paths?: [string, string]
-  /** Line counts from `git show --numstat`. */
+  /** Where a rename or copy came from. */
+  oldPath?: string
+  /** Line counts from `--numstat`. */
   added?: number
   deleted?: number
-  /** `-\\t-\\t` lines from numstat */
   binary?: boolean
 }
 
@@ -373,7 +371,7 @@ export type CommitSummary = {
   author: string
   date: string
   tags: TagInfo[]
-  files: CommitFile[]
+  files: ChangedFile[]
 }
 
 const TAG_REF_FIELD = '\x1f'
@@ -427,15 +425,6 @@ async function tagsAtCommit(sha: string, cwd = repoRoot): Promise<TagInfo[]> {
   )
 }
 
-export type ChangedFile = {
-  status: string
-  path: string
-  oldPath?: string
-  added?: number
-  deleted?: number
-  binary?: boolean
-}
-
 /** Parse matching `--name-status -z` and `--numstat -z` outputs; -z keeps every path unquoted. */
 export function parseChangedFiles(nameOutput: string, statOutput: string): ChangedFile[] {
   const names = nameOutput.split('\0')
@@ -476,20 +465,9 @@ function addLineCounts(files: ChangedFile[], statOutput: string): void {
   }
 }
 
-/** Fold a rename or copy into one display label, keeping the real paths beside it. */
-function labelRename<T extends { path: string; oldPath?: string }>({ oldPath, ...file }: T) {
-  return oldPath === undefined
-    ? file
-    : { ...file, path: `${oldPath} → ${file.path}`, paths: [oldPath, file.path] as [string, string] }
-}
-
-function currentPath(file: { path: string; paths?: [string, string] }): string {
-  return file.paths?.[1] ?? file.path
-}
-
 /** Literal, because names like `[id].ts` are globs to Git. A rename needs both sides. */
-function pathspecs(status: string, file: { path: string; paths?: [string, string] }): string[] {
-  const paths = status.startsWith('R') && file.paths ? file.paths : [currentPath(file)]
+function pathspecs(status: string, file: { path: string; oldPath?: string }): string[] {
+  const paths = status.startsWith('R') && file.oldPath ? [file.oldPath, file.path] : [file.path]
   return paths.map((p) => `:(literal)${p}`)
 }
 
@@ -539,7 +517,7 @@ export async function commitSummary(
       stderr: names.stderr.trim() || `git show --name-status failed (${names.code})`,
     }
   }
-  const files = parseChangedFiles(names.stdout, numstat.code === 0 ? numstat.stdout : '').map(labelRename)
+  const files = parseChangedFiles(names.stdout, numstat.code === 0 ? numstat.stdout : '')
   const tags = opts.includeTags ? await tagsAtCommit(sha, cwd) : []
 
   return {
@@ -611,11 +589,11 @@ async function imagePreview(
   }
 }
 
-/** Unified diff for one file in a commit; `displayPath` must match `commitSummary()` (renames use `old → new`). */
+/** Unified diff for one file in a commit; `filePath` must match `commitSummary()`. */
 export async function commitFilePatch(
   sha: string,
-  displayPath: string,
-  files?: CommitFile[],
+  filePath: string,
+  files?: ChangedFile[],
   cwd = repoRoot,
 ): Promise<FilePatchResult> {
   if (!files) {
@@ -623,7 +601,7 @@ export async function commitFilePatch(
     if (!summary.ok) return summary
     files = summary.value.files
   }
-  const file = files.find((f) => f.path === displayPath)
+  const file = files.find((f) => f.path === filePath)
   if (!file) {
     return {
       ok: false,
@@ -632,7 +610,7 @@ export async function commitFilePatch(
   }
 
   const deleted = file.status === 'D'
-  const image = await imagePreview(currentPath(file), [deleted ? `${sha}^1` : sha], cwd, deleted)
+  const image = await imagePreview(file.path, [deleted ? `${sha}^1` : sha], cwd, deleted)
   if (image) return { ok: true, patch: '', image }
 
   const patch = await spawnGit(
@@ -701,16 +679,7 @@ export async function gitDir(cwd = repoRoot): Promise<string> {
 }
 
 // Worktree types shared by status, file actions, and preview stash.
-export type WorkTreeEntry = {
-  mark: string
-  /** Display label; renames and copies use `old → new`. */
-  path: string
-  /** Real old and new paths behind a rename or copy label. */
-  paths?: [string, string]
-  added?: number
-  deleted?: number
-  binary?: boolean
-}
+export type WorkTreeEntry = Omit<ChangedFile, 'status'> & { mark: string }
 
 export type WorkTreeSummary = {
   staged: WorkTreeEntry[]
@@ -871,7 +840,7 @@ export async function stashSummary(
     return { ok: false, stderr: meta.stderr.trim() || `git log failed (${meta.code})` }
   }
   const [author = 'git stash', date = ''] = meta.stdout.trimEnd().split('\n')
-  const files: CommitFile[] = []
+  const files: ChangedFile[] = []
   for (const command of await stashDiffCommands(stash.ref, cwd)) {
     const names = await spawnGit([...command, '--name-status', '-z'], cwd)
     if (names.code !== 0) {
@@ -881,7 +850,7 @@ export async function stashSummary(
     if (numstat.code !== 0) {
       return { ok: false, stderr: numstat.stderr.trim() || `stash diff failed (${numstat.code})` }
     }
-    files.push(...parseChangedFiles(names.stdout, numstat.stdout).map(labelRename))
+    files.push(...parseChangedFiles(names.stdout, numstat.stdout))
   }
   return {
     ok: true,
@@ -898,8 +867,8 @@ export async function stashSummary(
 
 export async function stashFilePatch(
   ref: string,
-  displayPath: string,
-  files?: CommitFile[],
+  filePath: string,
+  files?: ChangedFile[],
   cwd = repoRoot,
 ): Promise<FilePatchResult> {
   const stash = await findDumbgitPreviewStash(ref, cwd)
@@ -909,11 +878,11 @@ export async function stashFilePatch(
     if (!summary.ok) return summary
     files = summary.value.files
   }
-  const file = files.find((f) => f.path === displayPath)
+  const file = files.find((f) => f.path === filePath)
   if (!file) return { ok: false, stderr: 'path not in stash file list' }
 
   const deleted = file.status === 'D'
-  const image = await imagePreview(currentPath(file),
+  const image = await imagePreview(file.path,
     deleted ? [`${stash.ref}^1`] : [stash.ref, `${stash.ref}^3`], cwd, deleted)
   if (image) return { ok: true, patch: '', image }
 
@@ -974,7 +943,7 @@ export async function workTreeSummary(cwd = repoRoot): Promise<WorkTreeSummary> 
   addLineCounts(files.staged, stagedStats.stdout)
   addLineCounts(files.unstaged, unstagedStats.stdout)
   const entries = (changed: ChangedFile[]): WorkTreeEntry[] =>
-    changed.map(({ status: mark, ...file }) => labelRename({ mark, ...file }))
+    changed.map(({ status: mark, ...file }) => ({ mark, ...file }))
   return {
     staged: entries(files.staged),
     unstaged: entries(files.unstaged),
@@ -982,7 +951,7 @@ export async function workTreeSummary(cwd = repoRoot): Promise<WorkTreeSummary> 
   }
 }
 
-/** Working-tree slice matching `/fragment/worktree` lists (`displayPath` may use `old → new` from rename rows). */
+/** Working-tree slice matching `/fragment/worktree` lists. */
 export type WorkTreeChangeKind = 'staged' | 'unstaged' | 'untracked'
 export type WorkTreeActionOp = 'stage' | 'unstage' | 'discard'
 
@@ -1000,16 +969,16 @@ async function strictRepoRelative(
   return rel.split(path.sep).join('/')
 }
 
-/** Unified diff for one working-tree file; `displayPath` must match an entry from the matching bucket of `workTreeSummary()`. */
+/** Unified diff for one working-tree file; `filePath` must match an entry from the matching bucket of `workTreeSummary()`. */
 export async function workTreeFilePatch(
   kind: WorkTreeChangeKind,
-  displayPath: string,
+  filePath: string,
   cwd = repoRoot,
-): Promise<FilePatchResult> {
+): Promise<FilePatchResult & { oldPath?: string }> {
   const wt = await workTreeSummary(cwd)
   const bucket =
     kind === 'staged' ? wt.staged : kind === 'unstaged' ? wt.unstaged : wt.untracked
-  const entry = bucket.find((e) => e.path === displayPath)
+  const entry = bucket.find((e) => e.path === filePath)
   if (!entry) {
     return {
       ok: false,
@@ -1017,13 +986,14 @@ export async function workTreeFilePatch(
     }
   }
 
-  const rel = await strictRepoRelative(currentPath(entry), cwd)
+  const { oldPath } = entry
+  const rel = await strictRepoRelative(entry.path, cwd)
   if (!rel) return { ok: false, stderr: 'invalid path' }
 
   const deleted = entry.mark === 'D'
   const refs = kind === 'staged' ? [deleted ? 'HEAD' : ''] : deleted ? [''] : null
   const image = await imagePreview(rel, refs, cwd, deleted)
-  if (image) return { ok: true, patch: '', image }
+  if (image) return { ok: true, patch: '', image, oldPath }
 
   if (kind === 'untracked') {
     const r = await spawnGit([
@@ -1069,20 +1039,20 @@ export async function workTreeFilePatch(
       stderr: r.stderr.trim() || `git diff failed (${r.code})`,
     }
   }
-  return { ok: true, patch: r.stdout.trimEnd() }
+  return { ok: true, patch: r.stdout.trimEnd(), oldPath }
 }
 
 /** Explicit worktree action from the file detail panel. */
 export async function applyWorkTreeAction(
   kind: WorkTreeChangeKind,
   op: WorkTreeActionOp,
-  displayPath: string,
+  filePath: string,
   cwd = repoRoot,
 ): Promise<{ ok: true } | { ok: false; stderr: string }> {
   const wt = await workTreeSummary(cwd)
   const bucket =
     kind === 'staged' ? wt.staged : kind === 'unstaged' ? wt.unstaged : wt.untracked
-  const entry = bucket.find((e) => e.path === displayPath)
+  const entry = bucket.find((e) => e.path === filePath)
   if (!entry) {
     return {
       ok: false,
@@ -1091,10 +1061,10 @@ export async function applyWorkTreeAction(
   }
 
   if (op === 'stage' && kind === 'staged') {
-    return { ok: false, stderr: `${displayPath} is already staged` }
+    return { ok: false, stderr: `${filePath} is already staged` }
   }
   if (op === 'unstage' && kind !== 'staged') {
-    return { ok: false, stderr: `${displayPath} is not staged` }
+    return { ok: false, stderr: `${filePath} is not staged` }
   }
   if (op === 'discard' && kind === 'staged') {
     return { ok: false, stderr: 'unstage before discarding this file' }
