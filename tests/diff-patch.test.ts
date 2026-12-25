@@ -37,6 +37,33 @@ describe('diffWords', () => {
 })
 
 describe('parseDiff', () => {
+  test('keeps changed lines that look like file headers', () => {
+    const rows = parseDiff([
+      'diff --git a/q.sql b/q.sql',
+      '--- a/q.sql',
+      '+++ b/q.sql',
+      '@@ -1,3 +1,3 @@',
+      ' select 1;',
+      '--- old note',
+      '+++ counter',
+      ' select 2;',
+      '\\ No newline at end of file',
+      'diff --git a/r.sql b/r.sql',
+      '--- a/r.sql',
+      '+++ b/r.sql',
+      '@@ -1 +0,0 @@',
+      '--- gone',
+    ].join('\n'))
+    expect(rows.filter((r) => r.kind !== 'hunk').map((r) => [r.kind, r.text])).toEqual([
+      ['ctx', 'select 1;'],
+      ['del', '-- old note'],
+      ['add', '++ counter'],
+      ['ctx', 'select 2;'],
+      ['del', '-- gone'],
+    ])
+    expect(rows[4]).toMatchObject({ oldNo: 3, newNo: 3 })
+  })
+
   test('assigns old/new line numbers', () => {
     const rows = parseDiff(patch)
     expect(rows.map((r) => r.kind)).toEqual([

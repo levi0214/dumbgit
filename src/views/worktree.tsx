@@ -153,13 +153,15 @@ export function WorkTreeFragment(
             </>
           ) : null}
         </span>
-        <a
-          class="wt-review"
-          href={`/compare?${new URLSearchParams({ repo: repoPath, base: 'HEAD', target: 'worktree' })}`}
-          title="Compare HEAD with the working tree"
-        >
-          Review
-        </a>
+        {props.currentSha ? (
+          <a
+            class="wt-review"
+            href={`/compare?${new URLSearchParams({ repo: repoPath, base: 'HEAD', target: 'worktree' })}`}
+            title="Compare HEAD with the working tree"
+          >
+            Review
+          </a>
+        ) : null}
         {stashBtn}
       </div>
       <div class="worktree-body">

@@ -211,8 +211,12 @@ export function parseDiff(text: string, preserveContext = false, maxAlignedRows 
   let oldNo: number | undefined
   let newNo: number | undefined
   let hunks = 0
+  // Inside a hunk `--- x` is a deleted `-- x` line, not a file header.
+  let inHunk = false
   for (const line of text.split('\n')) {
+    if (line.startsWith('diff --git ')) inHunk = false
     if (line.startsWith('@@')) {
+      inHunk = true
       const m = HUNK_RE.exec(line)
       const range = m
         ? `-${m[1]}${m[2] ? `,${m[2]}` : ''} +${m[3]}${m[4] ? `,${m[4]}` : ''}`
@@ -229,7 +233,7 @@ export function parseDiff(text: string, preserveContext = false, maxAlignedRows 
       hunks++
       continue
     }
-    if (NOISE_RE.test(line)) continue
+    if (inHunk ? line.startsWith('\\') : NOISE_RE.test(line)) continue
     const head = line[0]
     if (head === ' ') {
       rows.push({ kind: 'ctx', oldNo, newNo, text: replaceTabs(line.slice(1)) })
@@ -450,7 +454,7 @@ export function WorkTreeDiffPanel(props: WorkTreeDiffPanelProps) {
       ? {
           op: 'unstage' as const,
           label: 'unstage',
-          title: `git restore --staged -- ${props.displayPath}`,
+          title: `git reset -- ${props.displayPath}`,
         }
       : {
           op: 'stage' as const,

@@ -1,16 +1,9 @@
 import { copyFile, mkdtemp, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { spawnGit } from './git'
+import { parseChangedFiles, spawnGit, type ChangedFile } from './git'
 
-export type CompareFile = {
-  status: string
-  path: string
-  oldPath?: string
-  added?: number
-  deleted?: number
-  binary?: boolean
-}
+export type CompareFile = ChangedFile
 export type CompareResult = {
   refs: { value: string; label: string; current?: boolean }[]
   base: string
@@ -123,38 +116,7 @@ async function comparisonFiles(cwd: string, base: string, target: string, paths:
     git(cwd, [...args, '--name-status', '-z', '--', ...paths], env),
     git(cwd, [...args, '--numstat', '-z', '--', ...paths], env),
   ]))
-  const names = nameOutput.split('\0')
-  const files: CompareFile[] = []
-  for (let i = 0; i < names.length && names[i];) {
-    const status = names[i++]!
-    const first = names[i++]!
-    if (status.startsWith('R') || status.startsWith('C')) files.push({ status, oldPath: first, path: names[i++]! })
-    else files.push({ status, path: first })
-  }
-  // With -z, renamed paths occupy two separate NUL-delimited fields.
-  // Only the first two tabs are separators; filenames may themselves contain tabs.
-  const stats = statOutput.split('\0')
-  const byPath = new Map(files.map(file => [file.path, file]))
-  for (let i = 0; i < stats.length && stats[i];) {
-    const record = stats[i++]!
-    const firstTab = record.indexOf('\t')
-    const secondTab = record.indexOf('\t', firstTab + 1)
-    const added = record.slice(0, firstTab)
-    const deleted = record.slice(firstTab + 1, secondTab)
-    let filePath = record.slice(secondTab + 1)
-    if (!filePath) {
-      i++ // old path
-      filePath = stats[i++]!
-    }
-    const file = byPath.get(filePath)
-    if (!file) continue
-    file.binary = added === '-' || deleted === '-'
-    if (!file.binary) {
-      file.added = Number(added)
-      file.deleted = Number(deleted)
-    }
-  }
-  return files
+  return parseChangedFiles(nameOutput, statOutput)
 }
 
 export async function compare(cwd: string, options: { base?: string; target?: string; scope?: string; file?: string; previous?: { base: string; target: string } }): Promise<CompareResult> {

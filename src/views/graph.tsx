@@ -1192,7 +1192,7 @@ function HeadLine(props: { head: HeadInfo }) {
   if (props.head.kind === 'branch') {
     prefix = 'on'
     label = props.head.name
-    tip = `${props.head.name} at ${short}`
+    tip = short ? `${props.head.name} at ${short}` : `${props.head.name} (no commits yet)`
   }
   return (
     <>

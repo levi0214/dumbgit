@@ -860,14 +860,9 @@ app.get('/api/worktree/file', async (c) => {
   if (!r.ok) {
     return c.html(<WorkTreeDiffPanel ok={false} stderr={r.stderr} />, 200)
   }
-  const rel =
-    filePath
-      .split(' → ')
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .at(-1) ?? filePath.trim()
+  const rel = filePath.split(' → ').at(-1)!
   const head = await headInfo(repoPath).catch(() => undefined)
-  const compareUrl = head
+  const compareUrl = head?.sha
     ? '/compare?' + new URLSearchParams({
         repo: repoPath,
         base: head.kind === 'branch' ? `refs/heads/${head.name}` : 'HEAD',
